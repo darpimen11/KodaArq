@@ -164,7 +164,7 @@ export async function analyzeRepository(req, res) {
         if (useFallback) {
             const reason = error?.response?.data?.error?.status || error?.message || "internal error";
             const analysis = geminiService.buildFallbackAnalysis(
-                repoData, languages, readmeContent, String(reason), lang
+                repoData, languages, readmeContent, String(reason), lang, analysisScope
             );
             return res.json({ analysis, analysisScope, fallback: true, serviceUnavailable: null });
         }
