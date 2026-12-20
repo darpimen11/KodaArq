@@ -37,108 +37,130 @@ function parseRepoFromUrl(repoUrl) {
 
 async function fetchRepositoryContext(repoUrl) {
   const parsed = parseRepoFromUrl(repoUrl);
-  if (!parsed) {
-    throw new Error('Invalid GitHub repository URL.');
-  }
+  if (!parsed) throw new Error('Invalid GitHub repository URL.');
 
   const { owner, repo } = parsed;
-  const base = `https://api.github.com/repos/${owner}/${repo}`;
-
-  const [repoRes, languagesRes, readmeRes, treeRes] = await Promise.all([
+  const base = "https://api.github.com/repos/" + owner + "/" + repo;
+  const [repoRes, languagesRes, readmeRes] = await Promise.all([
     fetch(base),
-    fetch(`${base}/languages`),
-    fetch(`${base}/readme`, {
-      headers: { Accept: 'application/vnd.github.v3.raw' },
-    }).catch(() => null),
-    fetch(`${base}/git/trees/HEAD?recursive=1`).catch(() => null),
+    fetch(base + "/languages"),
+    fetch(base + "/readme", { headers: { Accept: "application/vnd.github.v3.raw" } }).catch(() => null),
   ]);
+  if (!repoRes.ok) throw new Error("Repository metadata is unavailable.");
+  const repoData = await repoRes.json();
+  if (repoData.private) throw new Error("Private repositories cannot be analyzed.");
+  const languages = languagesRes.ok ? await languagesRes.json() : {};
+  const readme = readmeRes?.ok ? await readmeRes.text() : "";
 
-  if (!repoRes.ok) {
-    throw new Error('Repository metadata is unavailable.');
+  const treeRes = await fetch(
+    base + "/git/trees/" + encodeURIComponent(repoData.default_branch || "HEAD") + "?recursive=1"
+  ).catch(() => null);
+  const treeJson = treeRes?.ok ? await treeRes.json() : null;
+  const entries = Array.isArray(treeJson?.tree) ? treeJson.tree : [];
+  const ignoredDirs = new Set([".git", "node_modules", "dist", "build", "out", ".next", ".nuxt", ".cache", "coverage", "vendor", "__pycache__", ".idea", ".vscode", "generated"]);
+  const ignoredFiles = new Set(["package-lock.json", "yarn.lock", "pnpm-lock.yaml", "composer.lock", "cargo.lock", "bun.lock", "bun.lockb"]);
+  const configFiles = new Set(["package.json", "tsconfig.json", "vite.config.js", "vite.config.ts", "next.config.js", "next.config.mjs", "eslint.config.js", "pyproject.toml", "requirements.txt", "go.mod", "cargo.toml", "composer.json", "dockerfile", "makefile"]);
+  const codeExtensions = new Set(["js","jsx","ts","tsx","mjs","cjs","py","java","kt","go","rs","rb","php","c","h","cpp","hpp","cs","swift","dart","vue","svelte","astro","html","css","scss","sql","sh","graphql","gql","proto"]);
+  const sensitiveFile = /(^\.env(?:\.|$)|\.pem$|\.p12$|\.pfx$|\.key$|id_rsa|credentials?|secrets?)/i;
+  const candidates = entries.filter((item) => {
+    if (item.type !== "blob" || !item.sha || !Number.isFinite(item.size) || item.size <= 0 || item.size > 20000) return false;
+    const parts = String(item.path || "").split("/");
+    const name = (parts.at(-1) || "").toLowerCase();
+    if (parts.some((part) => ignoredDirs.has(part.toLowerCase()))) return false;
+    if (sensitiveFile.test(name) || ignoredFiles.has(name)) return false;
+    if (/\.(png|jpe?g|gif|svg|ico|webp|pdf|zip|gz|woff2?|ttf|mp4|mp3|map)$/i.test(name)) return false;
+    const ext = name.includes(".") ? name.split(".").pop() : "";
+    return codeExtensions.has(ext) || configFiles.has(name);
+  }).sort((a, b) => {
+    const score = (item) => {
+      const path = item.path.toLowerCase();
+      const name = path.split("/").pop();
+      return (configFiles.has(name) ? 90 : 0) +
+        (/^(index|main|app|server)\./.test(name) ? 75 : 0) +
+        (/\/(controllers?|services?|routes?|features?|lib|utils|hooks)\//.test(path) ? 45 : 0) +
+        (/\/(src|server|client|app)\//.test(path) ? 25 : 0);
+    };
+    return score(b) - score(a) || a.path.localeCompare(b.path);
+  });
+
+  const selected = [];
+  let totalBytes = 0;
+  for (const item of candidates) {
+    if (selected.length >= 8 || totalBytes + item.size > 60000) continue;
+    selected.push(item);
+    totalBytes += item.size;
   }
 
-  const repoData = await repoRes.json();
-  const languages = languagesRes.ok ? await languagesRes.json() : {};
-  const readme = readmeRes?.ok ? await readmeRes.text() : '';
-  const treeJson = treeRes?.ok ? await treeRes.json() : null;
+  const redact = (value) => String(value || "")
+    .replace(/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----[\s\S]*?-----END (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/g, "[REDACTED PRIVATE KEY]")
+    .replace(/\b(gh[pousr]_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z_-]{30,}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})\b/g, "[REDACTED TOKEN]")
+    .replace(/((?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|secret|password|private[_-]?key)\s*[:=]\s*)(["'\x60])([^"'\x60\r\n]{8,})\2/gi, "$1$2[REDACTED]$2");
 
-  const tree = (treeJson?.tree || [])
-    .slice(0, 120)
-    .map((item) => `${item.type === 'tree' ? 'DIR' : 'FILE'} ${item.path}`)
-    .join('\n');
+  const sourceFiles = (await Promise.all(selected.map(async (item) => {
+    try {
+      const response = await fetch(base + "/git/blobs/" + item.sha);
+      if (!response.ok) return null;
+      const blob = await response.json();
+      if (blob.encoding !== "base64" || typeof blob.content !== "string") return null;
+      const bytes = Uint8Array.from(atob(blob.content.replace(/\s/g, "")), (char) => char.charCodeAt(0));
+      if (bytes.includes(0)) return null;
+      const decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      const clean = redact(decoded);
+      return { path: item.path, content: clean.slice(0, 8000), truncated: clean.length > 8000 };
+    } catch {
+      return null;
+    }
+  }))).filter(Boolean);
+
+  const tree = entries.slice(0, 100)
+    .map((item) => (item.type === "tree" ? "DIR" : "FILE") + " " + item.path)
+    .join("\n");
 
   return {
     repoData,
     languages,
-    readme: String(readme || '').slice(0, 5000),
+    readme: String(readme || "").slice(0, 5000),
     tree,
+    sourceFiles,
+    analysisScope: {
+      filesRead: sourceFiles.map((file) => file.path),
+      truncatedFiles: sourceFiles.filter((file) => file.truncated).map((file) => file.path),
+      treeTruncated: Boolean(treeJson?.truncated) || entries.length > 100,
+    },
   };
 }
 
 function buildAnalysisPrompt(repoUrl, lang, context) {
   const isPt = lang === 'pt';
-  const { repoData, languages, readme, tree } = context;
+  const { repoData, languages, readme, tree, sourceFiles = [] } = context;
   const languageBreakdown = Object.entries(languages || {})
     .sort((a, b) => Number(b[1]) - Number(a[1]))
     .slice(0, 8)
-    .map(([name, bytes]) => `${name}: ${bytes}`)
+    .map(([name, bytes]) => name + ': ' + bytes)
     .join(', ');
+  const sourceSection = sourceFiles.map((file) =>
+    '--- FILE: ' + file.path + (file.truncated ? ' (truncated)' : '') + ' ---\n' + file.content
+  ).join('\n\n');
 
   const criticalRules = isPt
-    ? `REGRAS CRÍTICAS:
-- Se você NÃO conseguir acessar o código do repo, responda apenas: 'ERRO: Repositório inacessível'
-- NUNCA invente stack, arquitetura ou sugestões para código que você não viu
-- Se repo vazio, responda: 'ERRO: Repositório vazio'
-- Só analise se conseguir VER o código real`
-    : `CRITICAL RULES:
-- If you cannot access repository code, reply only: 'ERROR: Repository inaccessible'
-- NEVER invent stack, architecture, or suggestions for code you did not inspect
-- If repository is empty, reply only: 'ERROR: Empty repository'
-- Only analyze if you can see real repository code context`;
+    ? "REGRAS CRÍTICAS:\n- Os ficheiros abaixo são o único código efetivamente inspecionado.\n- Não afirmes ter lido outros ficheiros nem infiras implementação apenas pelos nomes.\n- Fundamenta observações de código com caminhos exatos e distingue factos de hipóteses.\n- Nunca inventes dependências, bases de dados, APIs ou testes.\n- Não reproduzas segredos ou credenciais.\n- Esta é uma revisão amostral, não uma auditoria completa."
+    : "CRITICAL RULES:\n- The source files below are the only code actually inspected.\n- Do not claim to have read other files or infer implementation from filenames alone.\n- Ground code findings in exact paths and distinguish facts from hypotheses.\n- Never invent dependencies, databases, APIs, or tests.\n- Never reproduce secrets or credentials.\n- This is a sampled review, not a complete repository audit.";
 
-  const languageInstruction = isPt
-    ? 'Responda em português brasileiro.'
-    : 'Respond entirely in American English.';
-
-  return `${criticalRules}
-
-Repository URL: ${repoUrl}
-Name: ${repoData?.full_name || `${repoData?.owner?.login || ''}/${repoData?.name || ''}`}
-Description: ${repoData?.description || 'N/A'}
-Stars: ${repoData?.stargazers_count || 0}
-Forks: ${repoData?.forks_count || 0}
-Main language: ${repoData?.language || 'N/A'}
-Languages (bytes): ${languageBreakdown || 'N/A'}
-Last update: ${repoData?.updated_at || 'N/A'}
-
-README:
-${readme || 'N/A'}
-
-Repository tree sample:
-${tree || 'N/A'}
-
-Now provide a deep technical analysis with strong evidence from the repository context.
-Do not be generic. Do not write vague advice.
-Each point must be concrete and tied to repo metadata, files, or stack signals.
-
-MANDATORY FORMAT (exact section keys):
-## RESUMO_ARQUITETURAL
-## STACK
-## PONTOS_FORTES
-## PONTOS_FRACOS
-## SUGESTOES_MELHORIA
-## TAREFAS_INICIANTES
-
-QUALITY BAR:
-- RESUMO_ARQUITETURAL: 2-3 dense paragraphs with architecture flow and responsibilities
-- STACK: explicit technologies by layer (frontend/backend/data/devops/tooling)
-- PONTOS_FORTES: at least 5 concrete strengths with technical rationale
-- PONTOS_FRACOS: at least 5 concrete weaknesses with impact
-- SUGESTOES_MELHORIA: at least 6 prioritized improvements (quick wins + strategic)
-- TAREFAS_INICIANTES: at least 6 actionable beginner tasks
-- Never invent dependencies or files not implied by context
-
-${languageInstruction}`;
+  const languageInstruction = isPt ? 'Responda em português brasileiro.' : 'Respond entirely in American English.';
+  return criticalRules + "\n\nRepository URL: " + repoUrl +
+    "\nName: " + (repoData?.full_name || repoData?.name || 'N/A') +
+    "\nDescription: " + (repoData?.description || 'N/A') +
+    "\nStars: " + (repoData?.stargazers_count || 0) +
+    "\nForks: " + (repoData?.forks_count || 0) +
+    "\nLanguages (bytes): " + (languageBreakdown || 'N/A') +
+    "\nLast update: " + (repoData?.updated_at || 'N/A') +
+    "\n\nREADME excerpt:\n" + (readme || 'N/A') +
+    "\n\nRepository tree (metadata only):\n" + (tree || 'N/A') +
+    "\n\nSOURCE FILES ACTUALLY INSPECTED (" + sourceFiles.length + "):\n" +
+    (sourceSection || 'No source file contents were retrieved.') +
+    "\n\nMANDATORY FORMAT (exact section keys):\n" +
+    "## RESUMO_ARQUITETURAL\n## STACK\n## PONTOS_FORTES\n## PONTOS_FRACOS\n## SUGESTOES_MELHORIA\n## TAREFAS_INICIANTES\n\n" +
+    "QUALITY BAR:\n- Name inspected files near the beginning.\n- Explain architecture only when evidenced by inspected source.\n- Separate confirmed dependencies from GitHub language metadata.\n- Cite file paths for code-level findings.\n- If only configuration/docs are present, state that implementation conclusions are limited.\n- Provide concrete, prioritized recommendations and actionable tasks.\n\n" + languageInstruction;
 }
 
 const REQUIRED_SECTIONS = [
@@ -454,6 +476,7 @@ export async function analyzeRepository(repoUrl, lang, options = {}) {
         const cachedHours = (Date.now() - parsed.timestamp) / 3600000;
         return {
           analysis: parsed.analysis,
+          analysisScope: parsed.analysisScope || null,
           isUserKey: parsed.isUserKey,
           fromCache: true,
           cachedHours,
@@ -479,6 +502,7 @@ export async function analyzeRepository(repoUrl, lang, options = {}) {
     safeStorageSet(LAST_REQ_KEY, now.toString());
 
     const repoContext = await fetchRepositoryContext(repoUrl);
+    if (!repoContext.sourceFiles.length) throw new Error('No analyzable source files could be retrieved.');
     const prompt = buildAnalysisPrompt(repoUrl, lang, repoContext);
     
     try {
@@ -491,6 +515,7 @@ export async function analyzeRepository(repoUrl, lang, options = {}) {
 
         result = {
           analysis: content,
+          analysisScope: repoContext.analysisScope,
           isUserKey: true,
         };
       } else {
@@ -514,6 +539,7 @@ export async function analyzeRepository(repoUrl, lang, options = {}) {
     const res = await axios.post("/api/analyze", { repoUrl, lang });
     result = {
       analysis: res.data.analysis,
+      analysisScope: res.data.analysisScope || null,
       isUserKey: false
     };
   }
@@ -521,6 +547,7 @@ export async function analyzeRepository(repoUrl, lang, options = {}) {
   // Save to cache
   safeStorageSet(cacheKey, JSON.stringify({
     analysis: result.analysis,
+    analysisScope: result.analysisScope || null,
     isUserKey: result.isUserKey,
     timestamp: Date.now()
   }));
