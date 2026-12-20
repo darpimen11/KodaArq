@@ -1,4 +1,7 @@
 import axios from "axios";
+import { decodeGitHubBlob, selectSourceFiles } from "./repositoryFiles.js";
+
+const MAX_TREE_ENTRIES = 100;
 
 export class GitHubService {
     constructor() {
@@ -6,7 +9,7 @@ export class GitHubService {
             Accept: "application/vnd.github+json",
             "User-Agent": "repolens-ai",
             ...(process.env.GITHUB_TOKEN?.trim()
-                ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN.trim()}` }
+                ? { Authorization: "Bearer " + process.env.GITHUB_TOKEN.trim() }
                 : {}),
         };
         this.http = axios.create({
@@ -26,180 +29,107 @@ export class GitHubService {
             error.status = 400;
             throw error;
         }
-
         const validHosts = new Set(["github.com", "www.github.com"]);
         if (parsedUrl.protocol !== "https:" || !validHosts.has(parsedUrl.hostname.toLowerCase())) {
             const error = new Error("Apenas URLs HTTPS públicas do GitHub são suportadas.");
             error.status = 400;
             throw error;
         }
-
         const pathParts = parsedUrl.pathname.replace(/^\/+|\/+$/g, "").split("/");
         const owner = pathParts[0];
         const repo = pathParts[1]?.replace(/\.git$/i, "");
-
-        if (!owner || !repo) {
+        if (!owner || !repo || pathParts.length !== 2 ||
+            !/^[A-Za-z0-9_.-]+$/.test(owner) || !/^[A-Za-z0-9_.-]+$/.test(repo)) {
             const error = new Error("URL de repositório inválida.");
             error.status = 400;
             throw error;
         }
-
-        if (!/^[A-Za-z0-9_.-]+$/.test(owner) || !/^[A-Za-z0-9_.-]+$/.test(repo)) {
-            const error = new Error("O repositório informado contém caracteres inválidos.");
-            error.status = 400;
-            throw error;
-        }
-
         return { owner, repo };
     }
 
     async getRepositoryData(owner, repo) {
-        const response = await this.http.get(
-            `https://api.github.com/repos/${owner}/${repo}`,
-        );
+        const response = await this.http.get("https://api.github.com/repos/" + owner + "/" + repo);
+        if (response.data?.private) {
+            const error = new Error("Repositórios privados não são suportados.");
+            error.status = 403;
+            throw error;
+        }
         return response.data;
     }
 
     async getLanguages(owner, repo) {
-        const response = await this.http.get(
-            `https://api.github.com/repos/${owner}/${repo}/languages`,
-        );
+        const response = await this.http.get("https://api.github.com/repos/" + owner + "/" + repo + "/languages");
         return response.data;
     }
 
     async getReadme(owner, repo) {
         const response = await this.http.get(
-            `https://api.github.com/repos/${owner}/${repo}/readme`,
-            {
-                headers: {
-                    ...this.baseHeaders,
-                    Accept: "application/vnd.github.v3.raw",
-                },
-            }
+            "https://api.github.com/repos/" + owner + "/" + repo + "/readme",
+            { headers: { ...this.baseHeaders, Accept: "application/vnd.github.v3.raw" } }
         );
         return String(response.data || "").slice(0, 12000);
     }
 
-    async getRepositoryTree(owner, repo) {
-        // Extensions that are relevant for code analysis
-        const CODE_EXTENSIONS = new Set([
-            ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs",
-            ".py", ".pyw",
-            ".java", ".kt", ".kts",
-            ".go",
-            ".rs",
-            ".rb",
-            ".php",
-            ".c", ".h", ".cpp", ".hpp", ".cc",
-            ".cs",
-            ".swift",
-            ".dart",
-            ".vue", ".svelte", ".astro",
-            ".html", ".css", ".scss", ".sass", ".less",
-            ".sql",
-            ".sh", ".bash", ".zsh",
-            ".lua", ".r", ".R", ".jl", ".ex", ".exs", ".erl",
-            ".json", ".yaml", ".yml", ".toml", ".env.example",
-            ".graphql", ".gql", ".proto",
-        ]);
-
-        // Files worth showing even without a code extension
-        const IMPORTANT_FILES = new Set([
-            "Dockerfile", "docker-compose.yml", "docker-compose.yaml",
-            "Makefile", "CMakeLists.txt", "Cargo.toml", "go.mod",
-            "package.json", "tsconfig.json", "vite.config.js", "vite.config.ts",
-            "next.config.js", "next.config.mjs", "tailwind.config.js",
-            ".eslintrc.js", ".eslintrc.json", "eslint.config.js",
-            ".prettierrc", ".gitignore", "requirements.txt", "setup.py",
-            "pyproject.toml", "Gemfile", "build.gradle", "pom.xml",
-        ]);
-
-        // Directories/patterns to always exclude
-        const IGNORED_PATTERNS = [
-            /^node_modules\//,
-            /^\.git\//,
-            /^dist\//,
-            /^build\//,
-            /^out\//,
-            /^\.next\//,
-            /^\.nuxt\//,
-            /^vendor\//,
-            /^__pycache__\//,
-            /^\.cache\//,
-            /^coverage\//,
-            /^\.vscode\//,
-            /^\.idea\//,
-            /\/node_modules\//,
-            /\/dist\//,
-            /\/\.git\//,
-        ];
-
-        // Files to always exclude
-        const IGNORED_FILES = new Set([
-            "package-lock.json", "yarn.lock", "pnpm-lock.yaml",
-            "composer.lock", "Gemfile.lock", "Cargo.lock",
-            ".DS_Store", "Thumbs.db",
-        ]);
-
+    async getRepositoryTree(owner, repo, defaultBranch = "HEAD") {
+        const emptyResult = {
+            tree: "",
+            sourceFiles: [],
+            analysisScope: { filesRead: [], truncatedFiles: [], treeTruncated: false },
+        };
         try {
-            const response = await this.http.get(
-                `https://api.github.com/repos/${owner}/${repo}/git/trees/HEAD?recursive=1`,
-            );
-
-            const items = (response.data?.tree || []).filter((item) => {
-                const path = item.path;
-
-                // Exclude ignored directories
-                if (IGNORED_PATTERNS.some((p) => p.test(path))) return false;
-
-                // Exclude ignored files
-                const filename = path.split("/").pop();
-                if (IGNORED_FILES.has(filename)) return false;
-
-                // Exclude binary/media files
-                if (/\.(png|jpg|jpeg|gif|svg|ico|webp|bmp|mp3|mp4|wav|avi|mov|zip|tar|gz|rar|7z|pdf|ttf|woff|woff2|eot|otf)$/i.test(filename)) return false;
-
-                // Keep directories (for structure)
-                if (item.type === "tree") return true;
-
-                // Keep files with code extensions
-                const ext = filename.includes(".") ? "." + filename.split(".").pop().toLowerCase() : "";
-                if (CODE_EXTENSIONS.has(ext)) return true;
-
-                // Keep important config files
-                if (IMPORTANT_FILES.has(filename)) return true;
-
-                return false;
-            });
-
-            const tree = items
-                .slice(0, 120)
-                .map((item) => `${item.type === "tree" ? "📁" : "📄"} ${item.path}`)
+            const treeUrl = "https://api.github.com/repos/" + owner + "/" + repo +
+                "/git/trees/" + encodeURIComponent(defaultBranch) + "?recursive=1";
+            const response = await this.http.get(treeUrl);
+            const entries = Array.isArray(response.data?.tree) ? response.data.tree : [];
+            const tree = entries.slice(0, MAX_TREE_ENTRIES)
+                .map((item) => (item.type === "tree" ? "DIR " : "FILE ") + item.path)
                 .join("\n");
-
-            return tree;
-        } catch {
-            return "";
+            const selectedFiles = selectSourceFiles(entries);
+            const fetchedFiles = await Promise.all(selectedFiles.map(async (file) => {
+                try {
+                    const blobUrl = "https://api.github.com/repos/" + owner + "/" + repo + "/git/blobs/" + file.sha;
+                    const blobResponse = await this.http.get(blobUrl);
+                    const decoded = decodeGitHubBlob(blobResponse.data);
+                    if (!decoded?.content.trim()) return null;
+                    return { path: file.path, content: decoded.content, truncated: decoded.truncated };
+                } catch (error) {
+                    console.warn("[github] Could not read source file:", file.path, error?.response?.status || error?.message);
+                    return null;
+                }
+            }));
+            const sourceFiles = fetchedFiles.filter(Boolean);
+            return {
+                tree,
+                sourceFiles,
+                analysisScope: {
+                    filesRead: sourceFiles.map((file) => file.path),
+                    truncatedFiles: sourceFiles.filter((file) => file.truncated).map((file) => file.path),
+                    treeTruncated: Boolean(response.data?.truncated) || entries.length > MAX_TREE_ENTRIES,
+                },
+            };
+        } catch (error) {
+            console.warn("[github] Repository tree unavailable:", error?.response?.status || error?.message);
+            return emptyResult;
         }
     }
 
     async getRepositoryInfo(repoUrl) {
         const { owner, repo } = this.parseRepoUrl(repoUrl);
-
-        const [repoData, languages, readmeContent, tree] = await Promise.all([
-            this.getRepositoryData(owner, repo),
-            this.getLanguages(owner, repo),
+        const repoData = await this.getRepositoryData(owner, repo);
+        const [languages, readmeContent, treeData] = await Promise.all([
+            this.getLanguages(owner, repo).catch(() => ({})),
             this.getReadme(owner, repo).catch(() => ""),
-            this.getRepositoryTree(owner, repo).catch(() => ""),
+            this.getRepositoryTree(owner, repo, repoData.default_branch).catch(() => ({
+                tree: "",
+                sourceFiles: [],
+                analysisScope: { filesRead: [], truncatedFiles: [], treeTruncated: false },
+            })),
         ]);
-
         return {
-            owner,
-            repo,
-            repoData,
-            languages,
-            readmeContent,
-            tree,
+            owner, repo, repoData, languages, readmeContent,
+            tree: treeData.tree,
+            sourceFiles: treeData.sourceFiles,
+            analysisScope: treeData.analysisScope,
         };
     }
 }
