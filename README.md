@@ -1,6 +1,6 @@
 # RepoLens AI
 
-> **Understand any GitHub repository in seconds** — AI-powered deep analysis using Google Gemini with stunning interactive visualizations
+> **Understand a GitHub repository with evidence-led analysis** — sampled source-code review powered by Gemini, with interactive visualizations
 
 [![Live Demo](https://img.shields.io/badge/Live-repolens--ai.vercel.app-000?logo=vercel)](https://repolens-ai.vercel.app)
 [![Built with Copilot CLI](https://img.shields.io/badge/Built%20with-GitHub%20Copilot%20CLI-8957e5?logo=github)](https://github.com/features/copilot)
@@ -9,7 +9,7 @@
 ![RepoLens Score](https://repolens-ai.vercel.app/api/badge/darpimen11/RepoLens.AI.svg)
 ## What is RepoLens AI?
 
-RepoLens AI is a web application that provides instant, comprehensive analysis of any public GitHub repository using **Google Gemini AI**. Paste a repo URL and get:
+RepoLens AI is a web application that reviews a bounded sample of a public GitHub repository using **Google Gemini AI** (with optional OpenRouter failover). It combines GitHub metadata, the README, repository structure, and the contents of selected source files. Paste a repo URL and get:
 
 - **Architectural Summary** — Project structure and design patterns
 - **Stack Analysis** — Technologies, frameworks, and dependencies
@@ -32,8 +32,16 @@ If Gemini is temporarily unavailable or quota-limited, RepoLens can automaticall
 
 > **Gemini 2.5 Pro compatible** — If you set `GEMINI_MODEL=gemini-2.5-pro` in your `.env`, RepoLens AI will use it as the preferred model. The auto-discovery system also detects Gemini 2.5 models automatically when available on your API key.
 
-This means RepoLens AI **always works** — even as Google releases new models like Gemini 2.5 Pro and beyond, the discovery system adapts automatically.
+Provider discovery and failover improve resilience, but do not guarantee availability. If AI generation is unavailable, the app labels the result as a metadata-only fallback instead of presenting it as a completed code review.
 
+## Analysis scope and limitations
+
+- RepoLens inspects a **sample**, not every file: up to 8 selected source/configuration files per analysis, with per-file and total-size limits.
+- Generated files, dependencies, binary assets, lockfiles, and paths that look sensitive (for example, .env, credentials, and private keys) are excluded. Common credential patterns are redacted before source text is sent to an AI provider.
+- The results UI lists the exact files retrieved for that analysis. The model is instructed to cite those paths and distinguish evidence from assumptions.
+- Private repositories are not supported. A repository with no retrievable source files is rejected instead of receiving a misleading deep-analysis report.
+- This is not a security audit, complete codebase review, dependency vulnerability scan, or guarantee that every reported recommendation is correct. Review findings before acting on them.
+- If AI generation is unavailable, the fallback contains repository metadata only and explicitly states that no code-quality assessment was produced.
 ## Unique Visualizations
 
 What sets RepoLens AI apart from other analysis tools:
@@ -87,7 +95,7 @@ node index.js
 ```bash
 cd client
 npm install
-# The frontend automatically detects the backend on port 3000
+# The Vite development server proxies /api requests to the backend at http://127.0.0.1:5000
 npm run dev
 ```
 
