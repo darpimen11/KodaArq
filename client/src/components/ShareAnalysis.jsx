@@ -5,7 +5,6 @@ import { useI18n } from '../useI18n';
 function ShareAnalysis({ analysis, repoUrl }) {
   const { lang } = useI18n();
   const [state, setState] = useState('idle'); // idle | loading | success | error
-  const [shareUrl, setShareUrl] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
   const handleShare = async () => {
@@ -24,7 +23,6 @@ function ShareAnalysis({ analysis, repoUrl }) {
       });
 
       const fullUrl = `${window.location.origin}/share/${res.data.id}`;
-      setShareUrl(fullUrl);
       setState('success');
 
       try {
@@ -35,7 +33,6 @@ function ShareAnalysis({ analysis, repoUrl }) {
 
       setTimeout(() => {
         setState('idle');
-        setShareUrl('');
       }, 5000);
     } catch (err) {
       const msg =
