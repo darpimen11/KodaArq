@@ -16,6 +16,7 @@ RepoLens AI is a web application that reviews a bounded sample of a public GitHu
 - **Strengths & Weaknesses** — What the project does well and areas for improvement
 - **Suggestions** — Actionable improvement ideas
 - **Beginner Tasks** — Good first issues for new contributors
+- **Report workspace** — Navigable sections, a collapsible file-inspection manifest, and clear disclosure when cached results lack evidence scope
 
 ## Powered by Gemini + OpenRouter Failover
 
