@@ -78,18 +78,24 @@ export function selectSourceFiles(entries, options = {}) {
 export function redactSensitiveContent(value) {
   return String(value || "")
     .replace(/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----[\s\S]*?-----END (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/g, "[REDACTED PRIVATE KEY]")
-    .replace(/\b(gh[pousr]_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z_-]{30,}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})\b/g, "[REDACTED TOKEN]")
+    .replace(/\b(gh[pousr]_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z_-]{30,}|sk-[A-Za-z0-9]{20,}|sk_(?:live|test)_[A-Za-z0-9]{16,}|rk_(?:live|test)_[A-Za-z0-9]{16,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,})\b/g, "[REDACTED TOKEN]")
+    .replace(/((?:Authorization\s*:\s*Bearer)\s+)[A-Za-z0-9._~+/=-]{12,}/gi, "$1[REDACTED]")
     .replace(/((?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|secret|password|private[_-]?key)\s*[:=]\s*)(["'\x60])([^"'\x60\r\n]{8,})\2/gi, "$1$2[REDACTED]$2")
     .replace(/((?:api[_-]?key|access[_-]?token|client[_-]?secret|password)\s*:\s*)[^\s,]{12,}/gi, "$1[REDACTED]");
+}
+
+export function prepareSourceContent(text, maxCharacters = MAX_SOURCE_FILE_CHARS) {
+  const normalized = String(text || "").replace(/^\uFEFF/, "");
+  if (!normalized || normalized.includes("\u0000")) return null;
+  const suspicious = (normalized.match(/[\u0001-\u0008\u000B\u000C\u000E-\u001F]/g) || []).length;
+  if (suspicious / normalized.length > 0.01) return null;
+  const redacted = redactSensitiveContent(normalized);
+  return { content: redacted.slice(0, maxCharacters), truncated: redacted.length > maxCharacters };
 }
 
 export function decodeGitHubBlob(blob, maxCharacters = MAX_SOURCE_FILE_CHARS) {
   if (!blob || blob.encoding !== "base64" || typeof blob.content !== "string") return null;
   const bytes = Buffer.from(blob.content.replace(/\s/g, ""), "base64");
   if (bytes.includes(0)) return null;
-  const text = bytes.toString("utf8");
-  const suspicious = (text.match(/[\u0001-\u0008\u000B\u000C\u000E-\u001F]/g) || []).length;
-  if (text.length && suspicious / text.length > 0.01) return null;
-  const redacted = redactSensitiveContent(text.replace(/^\uFEFF/, ""));
-  return { content: redacted.slice(0, maxCharacters), truncated: redacted.length > maxCharacters };
+  return prepareSourceContent(bytes.toString("utf8"), maxCharacters);
 }

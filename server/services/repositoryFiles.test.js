@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { decodeGitHubBlob, isEligibleSourceFile, redactSensitiveContent, selectSourceFiles } from "./repositoryFiles.js";
+import { decodeGitHubBlob, isEligibleSourceFile, prepareSourceContent, redactSensitiveContent, selectSourceFiles } from "./repositoryFiles.js";
 
 test("only source and safe configuration files are eligible", () => {
     assert.equal(isEligibleSourceFile("src/App.tsx"), true);
@@ -40,4 +40,23 @@ test("blob decoding redacts credentials and reports truncation", () => {
 test("private key material is redacted", () => {
     const value = "-----BEGIN PRIVATE KEY-----\nsecret-material\n-----END PRIVATE KEY-----";
     assert.match(redactSensitiveContent(value), /REDACTED PRIVATE KEY/);
+});
+
+test("common token formats and bearer headers are redacted", () => {
+    const source = [
+        'Authorization: Bearer abcdefghijklmnop1234567890',
+        'stripe = "sk_live_1234567890abcdef1234"',
+        'password: supersecretvalue123',
+    ].join("\n");
+    const redacted = redactSensitiveContent(source);
+    assert.doesNotMatch(redacted, /abcdefghijklmnop1234567890/);
+    assert.doesNotMatch(redacted, /sk_live_1234567890abcdef1234/);
+    assert.doesNotMatch(redacted, /supersecretvalue123/);
+});
+
+test("raw source preparation strips BOM, rejects binary content, and reports truncation", () => {
+    const prepared = prepareSourceContent("\uFEFFconst value = 1;", 10);
+    assert.deepEqual(prepared, { content: "const valu", truncated: true });
+    assert.equal(prepareSourceContent("binary\u0000content"), null);
+    assert.equal(prepareSourceContent("\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008text"), null);
 });

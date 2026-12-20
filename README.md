@@ -39,6 +39,7 @@ Provider discovery and failover improve resilience, but do not guarantee availab
 
 - RepoLens inspects a **sample**, not every file: up to 8 selected source/configuration files per analysis, with per-file and total-size limits.
 - Generated files, dependencies, binary assets, lockfiles, and paths that look sensitive (for example, .env, credentials, and private keys) are excluded. Common credential patterns are redacted before source text is sent to an AI provider.
+- File contents are fetched from `raw.githubusercontent.com` to keep GitHub REST API usage low. Metadata requests still count against GitHub's rate limit; set `GITHUB_TOKEN` in production to raise the limit (recommended).
 - The results UI lists the exact files retrieved for that analysis. The model is instructed to cite those paths and distinguish evidence from assumptions.
 - Private repositories are not supported. A repository with no retrievable source files is rejected instead of receiving a misleading deep-analysis report.
 - This is not a security audit, complete codebase review, dependency vulnerability scan, or guarantee that every reported recommendation is correct. Review findings before acting on them.

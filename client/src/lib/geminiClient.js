@@ -35,6 +35,17 @@ function parseRepoFromUrl(repoUrl) {
   };
 }
 
+function hasSuspiciousControlCharacters(text) {
+  let suspicious = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if ((code >= 1 && code <= 8) || code === 11 || code === 12 || (code >= 14 && code <= 31)) {
+      suspicious += 1;
+    }
+  }
+  return text.length > 0 && suspicious / text.length > 0.01;
+}
+
 async function fetchRepositoryContext(repoUrl) {
   const parsed = parseRepoFromUrl(repoUrl);
   if (!parsed) throw new Error('Invalid GitHub repository URL.');
@@ -58,9 +69,9 @@ async function fetchRepositoryContext(repoUrl) {
   const treeJson = treeRes?.ok ? await treeRes.json() : null;
   const entries = Array.isArray(treeJson?.tree) ? treeJson.tree : [];
   const ignoredDirs = new Set([".git", "node_modules", "dist", "build", "out", ".next", ".nuxt", ".cache", "coverage", "vendor", "__pycache__", ".idea", ".vscode", "generated"]);
-  const ignoredFiles = new Set(["package-lock.json", "yarn.lock", "pnpm-lock.yaml", "composer.lock", "cargo.lock", "bun.lock", "bun.lockb"]);
-  const configFiles = new Set(["package.json", "tsconfig.json", "vite.config.js", "vite.config.ts", "next.config.js", "next.config.mjs", "eslint.config.js", "pyproject.toml", "requirements.txt", "go.mod", "cargo.toml", "composer.json", "dockerfile", "makefile"]);
-  const codeExtensions = new Set(["js","jsx","ts","tsx","mjs","cjs","py","java","kt","go","rs","rb","php","c","h","cpp","hpp","cs","swift","dart","vue","svelte","astro","html","css","scss","sql","sh","graphql","gql","proto"]);
+  const ignoredFiles = new Set(["package-lock.json", "yarn.lock", "pnpm-lock.yaml", "composer.lock", "gemfile.lock", "cargo.lock", "bun.lock", "bun.lockb", ".ds_store", "thumbs.db"]);
+  const configFiles = new Set(["package.json", "tsconfig.json", "vite.config.js", "vite.config.ts", "next.config.js", "next.config.mjs", "eslint.config.js", "pyproject.toml", "requirements.txt", "go.mod", "cargo.toml", "composer.json", "dockerfile", "makefile", "cmakelists.txt"]);
+  const codeExtensions = new Set(["js","jsx","ts","tsx","mjs","cjs","py","pyw","java","kt","kts","go","rs","rb","php","c","h","cpp","hpp","cc","cs","swift","dart","vue","svelte","astro","html","css","scss","sass","less","sql","sh","bash","zsh","lua","r","jl","ex","exs","erl","graphql","gql","proto"]);
   const sensitiveFile = /(^\.env(?:\.|$)|\.pem$|\.p12$|\.pfx$|\.key$|id_rsa|credentials?|secrets?)/i;
   const candidates = entries.filter((item) => {
     if (item.type !== "blob" || !item.sha || !Number.isFinite(item.size) || item.size <= 0 || item.size > 20000) return false;
@@ -93,19 +104,21 @@ async function fetchRepositoryContext(repoUrl) {
 
   const redact = (value) => String(value || "")
     .replace(/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----[\s\S]*?-----END (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/g, "[REDACTED PRIVATE KEY]")
-    .replace(/\b(gh[pousr]_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z_-]{30,}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})\b/g, "[REDACTED TOKEN]")
-    .replace(/((?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|secret|password|private[_-]?key)\s*[:=]\s*)(["'\x60])([^"'\x60\r\n]{8,})\2/gi, "$1$2[REDACTED]$2");
+    .replace(/\b(gh[pousr]_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z_-]{30,}|sk-[A-Za-z0-9]{20,}|sk_(?:live|test)_[A-Za-z0-9]{16,}|rk_(?:live|test)_[A-Za-z0-9]{16,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,})\b/g, "[REDACTED TOKEN]")
+    .replace(/((?:Authorization\s*:\s*Bearer)\s+)[A-Za-z0-9._~+/=-]{12,}/gi, "$1[REDACTED]")
+    .replace(/((?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|secret|password|private[_-]?key)\s*[:=]\s*)(["'\x60])([^"'\x60\r\n]{8,})\2/gi, "$1$2[REDACTED]$2")
+    .replace(/((?:api[_-]?key|access[_-]?token|client[_-]?secret|password)\s*:\s*)[^\s,]{12,}/gi, "$1[REDACTED]");
 
+  const rawBase = "https://raw.githubusercontent.com/" + encodeURIComponent(owner) + "/" + encodeURIComponent(repo) + "/" +
+    String(repoData.default_branch || "HEAD").split("/").map(encodeURIComponent).join("/") + "/";
   const sourceFiles = (await Promise.all(selected.map(async (item) => {
     try {
-      const response = await fetch(base + "/git/blobs/" + item.sha);
+      const rawUrl = rawBase + item.path.split("/").map(encodeURIComponent).join("/");
+      const response = await fetch(rawUrl, { headers: { Accept: "text/plain" } });
       if (!response.ok) return null;
-      const blob = await response.json();
-      if (blob.encoding !== "base64" || typeof blob.content !== "string") return null;
-      const bytes = Uint8Array.from(atob(blob.content.replace(/\s/g, "")), (char) => char.charCodeAt(0));
-      if (bytes.includes(0)) return null;
-      const decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-      const clean = redact(decoded);
+      const text = (await response.text()).replace(/^\uFEFF/, "");
+      if (!text || text.includes("\u0000") || hasSuspiciousControlCharacters(text)) return null;
+      const clean = redact(text);
       return { path: item.path, content: clean.slice(0, 8000), truncated: clean.length > 8000 };
     } catch {
       return null;
@@ -478,6 +491,7 @@ export async function analyzeRepository(repoUrl, lang, options = {}) {
           analysis: parsed.analysis,
           analysisScope: parsed.analysisScope || null,
           isUserKey: parsed.isUserKey,
+          fallback: Boolean(parsed.fallback),
           fromCache: true,
           cachedHours,
         };
@@ -517,6 +531,7 @@ export async function analyzeRepository(repoUrl, lang, options = {}) {
           analysis: content,
           analysisScope: repoContext.analysisScope,
           isUserKey: true,
+          fallback: false,
         };
       } else {
         let content = await requestGeminiAnalysis({ apiKey: userKey, prompt });
@@ -527,7 +542,9 @@ export async function analyzeRepository(repoUrl, lang, options = {}) {
 
         result = {
           analysis: content,
+          analysisScope: repoContext.analysisScope,
           isUserKey: true,
+          fallback: false,
         };
       }
     } catch (error) {
@@ -540,7 +557,8 @@ export async function analyzeRepository(repoUrl, lang, options = {}) {
     result = {
       analysis: res.data.analysis,
       analysisScope: res.data.analysisScope || null,
-      isUserKey: false
+      isUserKey: false,
+      fallback: Boolean(res.data.fallback),
     };
   }
 
@@ -549,6 +567,7 @@ export async function analyzeRepository(repoUrl, lang, options = {}) {
     analysis: result.analysis,
     analysisScope: result.analysisScope || null,
     isUserKey: result.isUserKey,
+    fallback: Boolean(result.fallback),
     timestamp: Date.now()
   }));
 

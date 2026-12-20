@@ -375,7 +375,7 @@ function ExportButton({ text, repoName }) {
   );
 }
 
-export default function AnalysisResult({ analysis, analysisScope, loading, duration, repoName }) {
+export default function AnalysisResult({ analysis, analysisScope, fallback = false, loading, duration, repoName }) {
   const { t, lang } = useI18n();
   if (loading) {
     return (
@@ -429,9 +429,11 @@ export default function AnalysisResult({ analysis, analysisScope, loading, durat
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <span className="inline-flex items-center gap-2 rounded-lg border border-accent/20 bg-accent/5 px-3 py-2 text-xs text-accent">
             <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-            {hasAnalysisScope
-              ? (isPt ? "Revisão amostral" : "Sampled review")
-              : (isPt ? "Escopo não registado" : "Scope not recorded")}
+            {fallback
+              ? (isPt ? "Resumo de metadados" : "Metadata fallback")
+              : hasAnalysisScope
+                ? (isPt ? "Revisão amostral" : "Sampled review")
+                : (isPt ? "Escopo não registado" : "Scope not recorded")}
           </span>
           {duration > 0 && (
             <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-text-muted tabular-nums">
@@ -484,13 +486,17 @@ export default function AnalysisResult({ analysis, analysisScope, loading, durat
               <span className="font-mono text-xs text-accent tabular-nums">{hasAnalysisScope ? filesRead.length : "—"}</span>
             </div>
             <p className="mt-2 text-xs leading-relaxed text-text-muted">
-              {hasAnalysisScope
+              {fallback
                 ? (isPt
-                  ? "A análise usa uma amostra limitada do código, não o repositório inteiro."
-                  : "The review uses a bounded sample of source code, not the entire repository.")
-                : (isPt
-                  ? "Este resultado em cache não contém o manifesto de ficheiros. Executa uma nova análise para registar as evidências."
-                  : "This cached result has no file manifest. Run a fresh analysis to record its evidence scope.")}
+                  ? "A geração por IA não foi concluída. A lista mostra ficheiros recuperados, não uma revisão concluída."
+                  : "AI generation did not complete. The list shows retrieved files, not a completed review.")
+                : hasAnalysisScope
+                  ? (isPt
+                    ? "A análise usa uma amostra limitada do código, não o repositório inteiro."
+                    : "The review uses a bounded sample of source code, not the entire repository.")
+                  : (isPt
+                    ? "Este resultado em cache não contém o manifesto de ficheiros. Executa uma nova análise para registar as evidências."
+                    : "This cached result has no file manifest. Run a fresh analysis to record its evidence scope.")}
             </p>
             {hasAnalysisScope && filesRead.length > 0 && (
               <details className="mt-3 border-t border-white/[0.08] pt-3 group">

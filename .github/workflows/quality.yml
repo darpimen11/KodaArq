@@ -6,7 +6,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   server:
@@ -17,8 +17,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          ref: ${{ github.head_ref }}
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -27,26 +25,12 @@ jobs:
           cache-dependency-path: server/package-lock.json
       - name: Install dependencies
         run: npm ci
-      - name: Apply compatible dependency security fixes
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        run: |
-          npm audit fix || true
-          if ! git diff --quiet -- package.json package-lock.json; then
-            git config user.name 'github-actions[bot]'
-            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git add package.json package-lock.json
-            git commit -m 'chore: update vulnerable server dependencies'
-            git push origin "HEAD:${GITHUB_HEAD_REF}"
-          fi
-      - name: Dependency audit summary
-        run: |
-          npm audit --json > audit-report.json || true
-          node -e 'const r=require("./audit-report.json"); for (const [name, item] of Object.entries(r.vulnerabilities || {})) console.log(name + ": " + item.severity + " (direct=" + item.isDirect + ")")'
+      - name: Dependency audit
+        run: npm audit --audit-level=high
       - name: Unit tests
         run: npm test
 
   client:
-    needs: server
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -54,13 +38,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          ref: ${{ github.head_ref }}
-      - name: Fetch latest PR branch head
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        run: |
-          git fetch origin "$GITHUB_HEAD_REF"
-          git checkout -B "$GITHUB_HEAD_REF" FETCH_HEAD
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -69,21 +46,8 @@ jobs:
           cache-dependency-path: client/package-lock.json
       - name: Install dependencies
         run: npm ci
-      - name: Apply compatible dependency security fixes
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        run: |
-          npm audit fix || true
-          if ! git diff --quiet -- package.json package-lock.json; then
-            git config user.name 'github-actions[bot]'
-            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git add package.json package-lock.json
-            git commit -m 'chore: update vulnerable client dependencies'
-            git push origin "HEAD:${GITHUB_HEAD_REF}"
-          fi
-      - name: Dependency audit summary
-        run: |
-          npm audit --json > audit-report.json || true
-          node -e 'const r=require("./audit-report.json"); for (const [name, item] of Object.entries(r.vulnerabilities || {})) console.log(name + ": " + item.severity + " (direct=" + item.isDirect + ")")'
+      - name: Dependency audit
+        run: npm audit --audit-level=high
       - name: Lint
         run: npm run lint
       - name: Production build

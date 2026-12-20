@@ -1,7 +1,22 @@
 import axios from "axios";
-import { decodeGitHubBlob, selectSourceFiles } from "./repositoryFiles.js";
+import { prepareSourceContent, selectSourceFiles } from "./repositoryFiles.js";
 
 const MAX_TREE_ENTRIES = 100;
+
+function isGitHubRateLimitError(error) {
+    const status = error?.response?.status;
+    const remaining = error?.response?.headers?.["x-ratelimit-remaining"];
+    const message = String(error?.response?.data?.message || error?.message || "").toLowerCase();
+    return status === 429 || remaining === "0" || message.includes("rate limit");
+}
+
+function rethrowRateLimit(error) {
+    if (!isGitHubRateLimitError(error)) return;
+    const rateLimitError = new Error("GitHub API rate limit exceeded. Configure GITHUB_TOKEN or try again later.");
+    rateLimitError.status = 429;
+    rateLimitError.cause = error;
+    throw rateLimitError;
+}
 
 export class GitHubService {
     constructor() {
@@ -17,6 +32,17 @@ export class GitHubService {
             maxContentLength: 2 * 1024 * 1024,
             maxBodyLength: 2 * 1024 * 1024,
             headers: this.baseHeaders,
+        });
+        this.rawHttp = axios.create({
+            timeout: Number(process.env.GITHUB_TIMEOUT_MS) || 10000,
+            maxContentLength: 2 * 1024 * 1024,
+            maxBodyLength: 2 * 1024 * 1024,
+            headers: {
+                Accept: "text/plain",
+                "User-Agent": "repolens-ai",
+            },
+            responseType: "text",
+            transformResponse: [(data) => data],
         });
     }
 
@@ -48,13 +74,18 @@ export class GitHubService {
     }
 
     async getRepositoryData(owner, repo) {
-        const response = await this.http.get("https://api.github.com/repos/" + owner + "/" + repo);
-        if (response.data?.private) {
-            const error = new Error("Repositórios privados não são suportados.");
-            error.status = 403;
+        try {
+            const response = await this.http.get("https://api.github.com/repos/" + owner + "/" + repo);
+            if (response.data?.private) {
+                const error = new Error("Repositórios privados não são suportados.");
+                error.status = 403;
+                throw error;
+            }
+            return response.data;
+        } catch (error) {
+            rethrowRateLimit(error);
             throw error;
         }
-        return response.data;
     }
 
     async getLanguages(owner, repo) {
@@ -85,13 +116,16 @@ export class GitHubService {
                 .map((item) => (item.type === "tree" ? "DIR " : "FILE ") + item.path)
                 .join("\n");
             const selectedFiles = selectSourceFiles(entries);
+            const rawBase = "https://raw.githubusercontent.com/" +
+                encodeURIComponent(owner) + "/" + encodeURIComponent(repo) + "/" +
+                String(defaultBranch || "HEAD").split("/").map(encodeURIComponent).join("/") + "/";
             const fetchedFiles = await Promise.all(selectedFiles.map(async (file) => {
                 try {
-                    const blobUrl = "https://api.github.com/repos/" + owner + "/" + repo + "/git/blobs/" + file.sha;
-                    const blobResponse = await this.http.get(blobUrl);
-                    const decoded = decodeGitHubBlob(blobResponse.data);
-                    if (!decoded?.content.trim()) return null;
-                    return { path: file.path, content: decoded.content, truncated: decoded.truncated };
+                    const rawUrl = rawBase + file.path.split("/").map(encodeURIComponent).join("/");
+                    const rawResponse = await this.rawHttp.get(rawUrl);
+                    const prepared = prepareSourceContent(rawResponse.data);
+                    if (!prepared?.content.trim()) return null;
+                    return { path: file.path, content: prepared.content, truncated: prepared.truncated };
                 } catch (error) {
                     console.warn("[github] Could not read source file:", file.path, error?.response?.status || error?.message);
                     return null;
@@ -108,6 +142,7 @@ export class GitHubService {
                 },
             };
         } catch (error) {
+            rethrowRateLimit(error);
             console.warn("[github] Repository tree unavailable:", error?.response?.status || error?.message);
             return emptyResult;
         }
@@ -117,13 +152,15 @@ export class GitHubService {
         const { owner, repo } = this.parseRepoUrl(repoUrl);
         const repoData = await this.getRepositoryData(owner, repo);
         const [languages, readmeContent, treeData] = await Promise.all([
-            this.getLanguages(owner, repo).catch(() => ({})),
-            this.getReadme(owner, repo).catch(() => ""),
-            this.getRepositoryTree(owner, repo, repoData.default_branch).catch(() => ({
-                tree: "",
-                sourceFiles: [],
-                analysisScope: { filesRead: [], truncatedFiles: [], treeTruncated: false },
-            })),
+            this.getLanguages(owner, repo).catch((error) => {
+                rethrowRateLimit(error);
+                return {};
+            }),
+            this.getReadme(owner, repo).catch((error) => {
+                rethrowRateLimit(error);
+                return "";
+            }),
+            this.getRepositoryTree(owner, repo, repoData.default_branch),
         ]);
         return {
             owner, repo, repoData, languages, readmeContent,
