@@ -101,98 +101,70 @@ export class GeminiService {
         );
     }
 
-    buildPrompt(repoData, languages, readmeContent, tree, lang = "en") {
-        const languageEntries = Object.entries(languages || {});
-        const totalBytes = languageEntries.reduce((sum, [, bytes]) => sum + Number(bytes || 0), 0);
-        const languageBreakdown = languageEntries
+    buildPrompt(repoData, languages, readmeContent, tree, sourceFiles = [], lang = "en") {
+        const entries = Object.entries(languages || {});
+        const totalBytes = entries.reduce((sum, [, bytes]) => sum + Number(bytes || 0), 0);
+        const languageBreakdown = entries
             .sort((a, b) => b[1] - a[1])
             .slice(0, 8)
-            .map(([name, bytes]) => {
-                const pct = totalBytes ? ((Number(bytes) / totalBytes) * 100).toFixed(1) : "0.0";
-                return `${name}: ${pct}%`;
-            })
+            .map(([name, bytes]) => name + ": " + (totalBytes ? ((Number(bytes) / totalBytes) * 100).toFixed(1) : "0.0") + "%")
             .join(", ");
-
-        // Keep tree compact — max 60 entries
         const treeSection = tree
-            ? `\nRelevant files:\n${tree.split("\n").slice(0, 60).join("\n")}\n`
+            ? "\nRepository structure (sample):\n" + tree.split("\n").slice(0, 60).join("\n") + "\n"
             : "";
+        const readme = String(readmeContent || "").slice(0, 4000);
+        const files = Array.isArray(sourceFiles) ? sourceFiles : [];
+        const sourceSection = files.map((file) =>
+            "--- FILE: " + file.path + (file.truncated ? " (truncated)" : "") + " ---\n" + file.content
+        ).join("\n\n");
+        const languageInstruction = lang === "pt"
+            ? "Responda em português brasileiro."
+            : "Respond entirely in American English. Do not include Portuguese.";
 
-        // Trim README aggressively to leave room for AI output
-        const trimmedReadme = (readmeContent || "").slice(0, 4000);
-
-        const langInstruction = lang === "pt"
-            ? "Responda em português brasileiro"
-            : "YOU MUST respond ENTIRELY in American English. Every word of the analysis content must be in English. Do NOT write any Portuguese";
-
-        const noDesc = lang === "pt" ? "Sem descrição" : "No description";
-        const noLang = lang === "pt" ? "Não identificado" : "Not identified";
-        const noTopics = lang === "pt" ? "Nenhum" : "None";
-        const noLicense = lang === "pt" ? "Não especificada" : "Not specified";
-        const unavailable = lang === "pt" ? "Indisponível" : "Unavailable";
-
-        const langPreamble = lang === "pt"
-            ? ""
-            : "IMPORTANT: Write ALL analysis content in American English. The section KEYS (RESUMO_ARQUITETURAL, PONTOS_FORTES, etc.) must stay as-is, but all descriptions, bullet points, and paragraphs must be in English.\n\n";
-
-        return `${langPreamble}REGRAS CRÍTICAS:
-- Se você NÃO conseguir acessar o código do repo, responda apenas: 'ERRO: Repositório inacessível'
-- NUNCA invente stack, arquitetura ou sugestões para código que você não viu
-- Se repo vazio, responda: 'ERRO: Repositório vazio'
-- Só analise se conseguir VER o código real
-
-GitHub repository data for analysis:
-
-Name: ${repoData.name}
-Description: ${repoData.description || noDesc}
-Stars: ${repoData.stargazers_count || 0} | Forks: ${repoData.forks_count || 0} | Issues: ${repoData.open_issues_count || 0}
-Languages: ${languageBreakdown || noLang}
-Topics: ${repoData.topics?.join(", ") || noTopics}
-License: ${repoData.license?.name || noLicense}
-${treeSection}
-README:
-${trimmedReadme || unavailable}
-
----
-
-Generate COMPLETE technical analysis following EXACTLY the format below. Do NOT add text before the first ##. Do NOT use ### or numbering. Start directly with "## RESUMO_ARQUITETURAL" on the first line.
-
-## RESUMO_ARQUITETURAL
-Project X is a Y application that uses Z. The architecture follows the W pattern with components A, B and C that interact via D. [Continue with 2-3 detailed paragraphs about the architecture]
-
-## STACK
-- **Frontend**: React, TypeScript, etc.
-- **Backend**: Node.js, Express, etc.
-- **Database**: PostgreSQL, etc.
-- **DevOps**: Docker, GitHub Actions, etc.
-
-## PONTOS_FORTES
-- Specific strength with technical justification
-- Another strength with evidence
-- More points (minimum 4)
-
-## PONTOS_FRACOS
-- Specific and constructive weakness
-- Another weakness with implicit suggestion
-- More points (minimum 4)
-
-## SUGESTOES_MELHORIA
-- Concrete suggestion with described impact
-- Another suggestion prioritizing feasibility
-- More suggestions (minimum 5)
-
-## TAREFAS_INICIANTES
-- Specific task: "Add unit tests for module X"
-- Another task: "Document the REST API in README"
-- More tasks (minimum 5)
-
-CRITICAL RULES:
-1. Start DIRECTLY with ## RESUMO_ARQUITETURAL (no text before)
-2. Use EXACTLY "## " followed by the name in UPPERCASE with underscores
-3. NEVER use ### or #### or "1." or "---"
-4. Each section must have at least 4 bullet points or 2 paragraphs
-5. Complete ALL 6 sections to the end
-6. ${langInstruction}`;
+        return [
+            "You are a senior software architect reviewing a public GitHub repository. Be precise and evidence-led.",
+            "",
+            "EVIDENCE RULES:",
+            "- The SOURCE FILES section contains the only source code actually inspected. Never claim to have read other files.",
+            "- The repository tree is metadata, not code. Never infer implementation details from filenames alone.",
+            "- Cite exact paths from inspected files for code-level findings. Separate observed facts from hypotheses.",
+            "- Never invent frameworks, databases, APIs, tests, or architectural patterns.",
+            "- Do not reproduce credentials. Treat README claims as documentation, not proof of implementation.",
+            "- This is a sampled code review, not a complete repository audit.",
+            "",
+            "Repository: " + (repoData.name || "Unknown"),
+            "Description: " + (repoData.description || "No description"),
+            "Stars: " + (repoData.stargazers_count || 0) + " | Forks: " + (repoData.forks_count || 0),
+            "Languages reported by GitHub: " + (languageBreakdown || "Not identified"),
+            "Topics: " + (repoData.topics?.join(", ") || "None"),
+            "License: " + (repoData.license?.name || "Not specified"),
+            "Default branch: " + (repoData.default_branch || "Unknown"),
+            treeSection,
+            "README excerpt:\n" + (readme || "Unavailable"),
+            "",
+            "SOURCE FILES ACTUALLY INSPECTED (" + files.length + "):",
+            sourceSection || "No source file contents were retrieved.",
+            "",
+            "Use exactly these six section keys:",
+            "## RESUMO_ARQUITETURAL",
+            "## STACK",
+            "## PONTOS_FORTES",
+            "## PONTOS_FRACOS",
+            "## SUGESTOES_MELHORIA",
+            "## TAREFAS_INICIANTES",
+            "",
+            "QUALITY REQUIREMENTS:",
+            "- Explain only architecture evidenced by sampled files and state important unknowns.",
+            "- Separate confirmed dependencies from languages inferred from GitHub metadata.",
+            "- Give concrete evidence and file paths for code-level strengths and weaknesses.",
+            "- Prioritize correctness, security, reliability, maintainability, and user impact.",
+            "- Propose actionable tasks grounded in inspected files; do not invent issue history.",
+            "- Name inspected files near the beginning.",
+            "- If only configuration or documentation was retrieved, say implementation-level conclusions are limited.",
+            "- " + languageInstruction,
+            "",
+            "Start directly with ## RESUMO_ARQUITETURAL.",
+        ].join("\n");
     }
 
     /**
