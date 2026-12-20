@@ -1,0 +1,62 @@
+name: KodaArq Analysis
+
+on:
+  workflow_dispatch:
+    inputs:
+      repo_url:
+        description: Public GitHub repository URL to review (sampled review of up to 8 files)
+        required: true
+        default: https://github.com/darpimen11/KodaArq
+      lang:
+        description: Report language (en or pt)
+        required: true
+        default: en
+        type: choice
+        options:
+          - en
+          - pt
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Request sampled analysis
+        id: analysis
+        env:
+          KODAARQ_URL: ${{ vars.KODAARQ_URL || 'https://kodaarq.vercel.app' }}
+          REPO_URL: ${{ inputs.repo_url }}
+          LANG: ${{ inputs.lang }}
+        run: |
+          RESULT=$(curl -s -w "\n%{http_code}" -X POST "${KODAARQ_URL}/api/analyze" \
+            -H "Content-Type: application/json" \
+            -d "$(python3 -c 'import json,os; print(json.dumps({"repoUrl": os.environ["REPO_URL"], "lang": os.environ["LANG"]}))')" \
+            --max-time 90)
+
+          HTTP_CODE=$(printf '%s' "$RESULT" | tail -1)
+          BODY=$(printf '%s' "$RESULT" | sed '$d')
+
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "KodaArq API returned HTTP $HTTP_CODE"
+            {
+              echo "## KodaArq Analysis"
+              echo ""
+              echo "Analysis could not be completed (HTTP $HTTP_CODE)."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+          printf '%s' "$BODY" | python3 -c '
+          import json, sys, os
+          data = json.load(sys.stdin)
+          text = str(data.get("analysis", ""))[:12000]
+          sampled = bool(data.get("fallback"))
+          label = "Metadata fallback — not a completed code review" if sampled else "AI-assisted review from a bounded file sample"
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
+              out.write("## KodaArq Analysis\n\n")
+              out.write(f"_{label}_\n\n")
+              out.write(text + "\n\n---\n")
+              out.write("Sampled review of up to 8 files. Not a complete repository or security audit.\n")
+          '

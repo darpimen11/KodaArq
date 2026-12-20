@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useI18n } from "../useI18n";
+import { BRAND } from "../brand";
 
 function getSectionMeta(key, t) {
   const META = {
@@ -357,7 +358,7 @@ function ExportButton({ text, repoName }) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `repolens-${repoName || "analysis"}.md`;
+    a.download = `${BRAND.exportPrefix}-${repoName || "analysis"}.md`;
     a.click();
     URL.revokeObjectURL(url);
   };

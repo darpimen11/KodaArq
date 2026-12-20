@@ -5,10 +5,7 @@ import { useI18n } from "../useI18n";
  * ArchitectureGraph — Interactive SVG node graph that visualizes the project's
  * folder architecture fetched from the GitHub Tree API.
  * 
- * UNIQUE FEATURE: No other challenge submission generates a visual architecture
- * diagram from the repository structure. Zero dependencies, pure SVG.
- * 
- * Built with GitHub Copilot CLI assistance for the layout algorithm.
+ * Zero dependencies, pure SVG.
  */
 
 const FOLDER_COLORS = {

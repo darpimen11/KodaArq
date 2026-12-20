@@ -2,44 +2,52 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/rpl_ai.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#06080d" />
+    <meta name="theme-color" content="#090c11" />
+    <meta name="color-scheme" content="dark" />
 
     <!-- SEO -->
-    <meta name="description" content="RepoLens AI analyzes any GitHub repository with AI — uncover architecture, health, personality, and actionable insights in seconds." />
+    <title>KodaArq — Repository analysis and architecture overview from a bounded sample</title>
+    <meta name="description" content="KodaArq reviews a bounded sample of up to 8 files from a public GitHub repository using AI and returns an architectural summary, stack overview, strengths, weaknesses, improvement suggestions, and beginner tasks." />
     <meta name="author" content="Dário Pimentel" />
-    <link rel="canonical" href="https://repolens-ai.vercel.app/" />
+    <link rel="canonical" href="https://kodaarq.vercel.app/" />
 
     <!-- Open Graph -->
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://repolens-ai.vercel.app/" />
-    <meta property="og:title" content="RepoLens AI — Understand any GitHub repo in seconds" />
-    <meta property="og:description" content="AI-powered deep analysis of GitHub repositories. Discover architecture, health metrics, personality profiles, and smart recommendations." />
-    <meta property="og:image" content="https://repolens-ai.vercel.app/rpl_ai.png" />
-    <meta property="og:site_name" content="RepoLens AI" />
+    <meta property="og:url" content="https://kodaarq.vercel.app/" />
+    <meta property="og:title" content="KodaArq — Repository analysis from a bounded file sample" />
+    <meta property="og:description" content="Sampled AI-assisted review of public GitHub repositories: architecture notes, stack overview, strengths, limitations, and next steps grounded in up to 8 inspected files." />
+    <meta property="og:image" content="https://kodaarq.vercel.app/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="KodaArq — repository analysis and architecture overview from a bounded sample of up to 8 files." />
+    <meta property="og:site_name" content="KodaArq" />
     <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="pt_BR" />
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="RepoLens AI — Understand any GitHub repo in seconds" />
-    <meta name="twitter:description" content="AI-powered deep analysis of GitHub repositories. Architecture, health, personality & more." />
-    <meta name="twitter:image" content="https://repolens-ai.vercel.app/rpl_ai.png" />
+    <meta name="twitter:title" content="KodaArq — Repository analysis from a bounded file sample" />
+    <meta name="twitter:description" content="Sampled AI-assisted review of public GitHub repositories: architecture notes, stack overview, strengths, limitations, and next steps." />
+    <meta name="twitter:image" content="https://kodaarq.vercel.app/og-image.png" />
+    <meta name="twitter:image:alt" content="KodaArq — repository analysis and architecture overview from a bounded sample of up to 8 files." />
 
     <!-- Structured Data -->
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
       "@type": "WebApplication",
-      "name": "RepoLens AI",
-      "url": "https://repolens-ai.vercel.app/",
-      "description": "AI-powered deep analysis of GitHub repositories — architecture, health, personality & actionable insights.",
+      "name": "KodaArq",
+      "url": "https://kodaarq.vercel.app/",
+      "description": "KodaArq reviews a bounded sample of up to 8 files from a public GitHub repository using AI and returns an architectural summary, stack overview, strengths, weaknesses, improvement suggestions, and beginner tasks.",
       "applicationCategory": "DeveloperApplication",
       "operatingSystem": "All",
       "author": {
         "@type": "Person",
         "name": "Dário Pimentel",
-        "url": "https://github.com/DARIO-engineer"
+        "url": "https://github.com/darpimen11"
       },
       "offers": {
         "@type": "Offer",
@@ -52,9 +60,7 @@
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&display=swap" rel="stylesheet" />
-
-    <title>RepoLens AI — Understand any GitHub repo in seconds</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   </head>
   <body>
     <div id="root"></div>

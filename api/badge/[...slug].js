@@ -1,4 +1,5 @@
 import { GitHubService } from "../../server/services/github.js";
+import { SERVICE_BRAND } from "../../server/services/brand.js";
 
 const githubService = new GitHubService();
 
@@ -59,8 +60,8 @@ export default async function handler(req, res) {
         <rect width="120" height="20" fill="url(#b)"/>
     </g>
     <g fill="#fff" text-anchor="middle" font-family="DejaVu Sans,Verdana,Geneva,sans-serif" font-size="11">
-        <text x="33.5" y="15" fill="#010101" fill-opacity=".3">RepoLens</text>
-        <text x="33.5" y="14">RepoLens</text>
+        <text x="33.5" y="15" fill="#010101" fill-opacity=".3">${SERVICE_BRAND.name}</text>
+        <text x="33.5" y="14">${SERVICE_BRAND.name}</text>
         <text x="91.5" y="15" fill="#010101" fill-opacity=".3">${score}/100</text>
         <text x="91.5" y="14">${score}/100</text>
     </g>

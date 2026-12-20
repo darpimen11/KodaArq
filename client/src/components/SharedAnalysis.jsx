@@ -1,6 +1,7 @@
 import { useState, useEffect, lazy, Suspense } from 'react';
 import axios from 'axios';
 import { useI18n } from '../useI18n';
+import { BRAND } from '../brand';
 
 const AnalysisResult = lazy(() => import('./AnalysisResult'));
 
@@ -25,7 +26,7 @@ function SkeletonCards() {
 }
 
 function SharedAnalysis({ shareId }) {
-  const { lang } = useI18n();
+  const { t } = useI18n();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -58,7 +59,7 @@ function SharedAnalysis({ shareId }) {
   // ---------- Loading ----------
   if (loading) {
     return (
-      <div className="min-h-screen bg-bg text-text">
+      <div className="min-h-screen bg-surface text-text">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
           {/* Header skeleton */}
           <div className="mb-8">
@@ -74,7 +75,7 @@ function SharedAnalysis({ shareId }) {
   // ---------- Error / 404 ----------
   if (error || !data) {
     return (
-      <div className="min-h-screen bg-bg text-text flex items-center justify-center">
+      <div className="min-h-screen bg-surface text-text flex items-center justify-center">
         <div className="rounded-xl border border-white/10 bg-surface-card/80 p-8 max-w-md w-full text-center space-y-4 animate-fade-in">
           {/* Warning icon */}
           <svg
@@ -92,22 +93,18 @@ function SharedAnalysis({ shareId }) {
           </svg>
 
           <h2 className="text-lg font-semibold text-text">
-            {lang === 'pt'
-              ? 'Análise não encontrada ou expirada'
-              : 'Analysis not found or expired'}
+            {t('shared.notFoundTitle')}
           </h2>
 
           <p className="text-sm text-text-muted">
-            {lang === 'pt'
-              ? 'O link que seguiu pode estar incorreto ou a análise já expirou.'
-              : 'The link you followed may be incorrect or the analysis has expired.'}
+            {t('shared.notFoundDesc')}
           </p>
 
           <a
             href="/"
-            className="inline-flex items-center gap-2 mt-2 px-4 py-2 rounded-lg text-sm font-medium bg-primary hover:bg-primary-hover text-white transition-colors"
+            className="inline-flex items-center gap-2 mt-2 px-4 py-2 rounded-lg text-sm font-medium bg-primary hover:bg-primary-dark text-white transition-colors"
           >
-            {lang === 'pt' ? '← Voltar ao início' : '← Back to home'}
+            {t('shared.backHome')}
           </a>
         </div>
       </div>
@@ -116,14 +113,14 @@ function SharedAnalysis({ shareId }) {
 
   // ---------- Success ----------
   return (
-    <div className="min-h-screen bg-bg text-text">
+    <div className="min-h-screen bg-surface text-text">
       {/* Header */}
       <header className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
           <div>
             <a href="/" className="inline-block mb-1">
               <span className="text-xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
-                RepoLens
+                {BRAND.name}
               </span>
             </a>
             <p className="text-sm text-text-muted truncate max-w-md" title={data.repoUrl}>
@@ -133,9 +130,9 @@ function SharedAnalysis({ shareId }) {
 
           <a
             href="/"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-primary hover:bg-primary-hover text-white transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-primary hover:bg-primary-dark text-white transition-colors whitespace-nowrap"
           >
-            {lang === 'pt' ? 'Experimentar RepoLens' : 'Try RepoLens'}
+            {t('shared.tryApp')}
             <svg
               className="w-4 h-4"
               fill="none"
@@ -156,6 +153,8 @@ function SharedAnalysis({ shareId }) {
         <Suspense fallback={<SkeletonCards />}>
           <AnalysisResult
             analysis={data.analysisResult}
+            analysisScope={data.analysisScope || null}
+            fallback={Boolean(data.fallback)}
             loading={false}
             duration={0}
             repoName={data.repoUrl}

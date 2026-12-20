@@ -3,12 +3,7 @@ import { useI18n } from "../useI18n";
 
 /**
  * RepoPersonality — Generates a rich "personality card" for a GitHub repository
- * based on its metadata. Think Myers-Briggs for repos.
- * 
- * UNIQUE FEATURE: No other submission computes a "repo personality" with
- * archetype, radar chart, traits, and a visual character. Pure client-side computation.
- * 
- * Architected with GitHub Copilot CLI assistance.
+ * based on its metadata. Pure client-side computation from GitHub metadata.
  */
 
 const ARCHETYPES = [
