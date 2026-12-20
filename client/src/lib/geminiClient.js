@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { ApiKeyStorage } from './apiKeyStorage';
 import { API_CONFIG } from '../constants/config';
+import { STORAGE } from '../brand';
 
 function safeStorageGet(key) {
   try {
@@ -198,7 +199,7 @@ function buildCacheKey(repoUrl, lang) {
   const match = repoUrl.match(/github\.com\/([^/]+)\/([^/]+)/i);
   const owner = match?.[1] || 'unknown';
   const repo = (match?.[2] || 'unknown').replace(/\.git$/i, '');
-  return `cache_${owner}_${repo}_${lang}`;
+  return `${STORAGE.cachePrefix}${owner}_${repo}_${lang}`;
 }
 
 function normalizeGeminiModelName(name) {
@@ -506,7 +507,7 @@ export async function analyzeRepository(repoUrl, lang, options = {}) {
   
   if (userKey) {
     // Rate limiting for personal key (1 request per minute)
-    const LAST_REQ_KEY = 'repolens_last_user_request';
+    const LAST_REQ_KEY = STORAGE.lastUserRequest;
     const lastReq = safeStorageGet(LAST_REQ_KEY);
     const now = Date.now();
     if (lastReq && now - parseInt(lastReq) < 60000) {

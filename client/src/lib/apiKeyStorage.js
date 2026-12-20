@@ -1,7 +1,8 @@
 import { API_CONFIG } from '../constants/config';
+import { STORAGE } from '../brand';
 
-const STORAGE_EVENT = 'repolens:storage-updated';
-const USAGE_COOKIE_KEY = 'repolens_usage_cookie';
+const STORAGE_EVENT = STORAGE.storageEvent;
+const USAGE_COOKIE_KEY = STORAGE.usageCookie;
 
 function emitStorageUpdate() {
   window.dispatchEvent(new CustomEvent(STORAGE_EVENT));

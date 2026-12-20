@@ -1,4 +1,5 @@
 import axios from "axios";
+import { SERVICE_BRAND } from "./brand.js";
 
 export class GeminiService {
     constructor() {
@@ -414,7 +415,7 @@ export class GeminiService {
         if (lang === "pt") {
             return [
                 "## RESUMO_ARQUITETURAL",
-                "A geração por IA está temporariamente indisponível. O RepoLens conseguiu consultar metadados do repositório, mas não produziu uma revisão técnica do código. Não é possível afirmar como os módulos se relacionam, qual é a arquitetura interna ou se funcionalidades documentadas estão implementadas.",
+                `A geração por IA está temporariamente indisponível. ${SERVICE_BRAND.name} conseguiu consultar metadados do repositório, mas não produziu uma revisão técnica do código. Não é possível afirmar como os módulos se relacionam, qual é a arquitetura interna ou se funcionalidades documentadas estão implementadas.`,
                 "",
                 "Este resultado é apenas um resumo de disponibilidade e metadados, não uma análise arquitetural. Os ficheiros recuperados nesta tentativa foram:",
                 fileList,
@@ -455,7 +456,7 @@ export class GeminiService {
 
         return [
             "## RESUMO_ARQUITETURAL",
-            "AI generation is temporarily unavailable. RepoLens retrieved repository metadata but did not produce a technical code review. The internal architecture, module relationships, and implementation of documented features cannot be established from this fallback response.",
+            `AI generation is temporarily unavailable. ${SERVICE_BRAND.name} retrieved repository metadata but did not produce a technical code review. The internal architecture, module relationships, and implementation of documented features cannot be established from this fallback response.`,
             "",
             "This is a metadata and availability summary, not an architectural analysis. Files retrieved during this attempt:",
             fileList,

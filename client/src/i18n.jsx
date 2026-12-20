@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { I18nContext, LANG_KEY, translations } from "./i18n-context";
 
 function safeSetLocalStorage(key, value) {
@@ -10,14 +10,22 @@ function safeSetLocalStorage(key, value) {
   return value;
 }
 
+function readStoredLang() {
+  try {
+    const stored = localStorage.getItem(LANG_KEY);
+    return stored === "pt" || stored === "en" ? stored : "en";
+  } catch {
+    return "en";
+  }
+}
+
 export function I18nProvider({ children }) {
-  const [lang, setLang] = useState(() => {
-    try {
-      return localStorage.getItem(LANG_KEY) || "en";
-    } catch {
-      return "en";
-    }
-  });
+  const [lang, setLang] = useState(readStoredLang);
+
+  useEffect(() => {
+    document.documentElement.lang = lang === "pt" ? "pt-BR" : "en";
+    document.documentElement.dir = "ltr";
+  }, [lang]);
 
   const toggleLang = useCallback(() => {
     setLang((prev) => {
@@ -28,8 +36,9 @@ export function I18nProvider({ children }) {
   }, []);
 
   const setLanguage = useCallback((nextLang) => {
-    setLang(nextLang);
-    safeSetLocalStorage(LANG_KEY, nextLang);
+    const normalized = nextLang === "pt" ? "pt" : "en";
+    setLang(normalized);
+    safeSetLocalStorage(LANG_KEY, normalized);
   }, []);
 
   const t = useCallback(

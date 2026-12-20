@@ -1,5 +1,6 @@
 import axios from "axios";
 import { prepareSourceContent, selectSourceFiles } from "./repositoryFiles.js";
+import { SERVICE_BRAND } from "./brand.js";
 
 const MAX_TREE_ENTRIES = 100;
 
@@ -22,7 +23,7 @@ export class GitHubService {
     constructor() {
         this.baseHeaders = {
             Accept: "application/vnd.github+json",
-            "User-Agent": "repolens-ai",
+            "User-Agent": SERVICE_BRAND.userAgent,
             ...(process.env.GITHUB_TOKEN?.trim()
                 ? { Authorization: "Bearer " + process.env.GITHUB_TOKEN.trim() }
                 : {}),
@@ -39,7 +40,7 @@ export class GitHubService {
             maxBodyLength: 2 * 1024 * 1024,
             headers: {
                 Accept: "text/plain",
-                "User-Agent": "repolens-ai",
+                "User-Agent": SERVICE_BRAND.userAgent,
             },
             responseType: "text",
             transformResponse: [(data) => data],
