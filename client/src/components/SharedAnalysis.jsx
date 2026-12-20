@@ -59,7 +59,8 @@ function SharedAnalysis({ shareId }) {
   // ---------- Loading ----------
   if (loading) {
     return (
-      <div className="min-h-screen bg-surface text-text">
+      <main className="min-h-screen bg-surface text-text" role="status" aria-live="polite" aria-busy="true">
+        <span className="sr-only">{t('shared.loading')}</span>
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
           {/* Header skeleton */}
           <div className="mb-8">
@@ -68,15 +69,18 @@ function SharedAnalysis({ shareId }) {
           </div>
           <SkeletonCards />
         </div>
-      </div>
+      </main>
     );
   }
 
   // ---------- Error / 404 ----------
   if (error || !data) {
     return (
-      <div className="min-h-screen bg-surface text-text flex items-center justify-center">
-        <div className="rounded-xl border border-white/10 bg-surface-card/80 p-8 max-w-md w-full text-center space-y-4 animate-fade-in">
+      <main className="min-h-screen bg-surface text-text flex items-center justify-center px-4">
+        <div
+          role="alert"
+          className="rounded-xl border border-white/10 bg-surface-card/80 p-8 max-w-md w-full text-center space-y-4 animate-fade-in"
+        >
           {/* Warning icon */}
           <svg
             className="mx-auto w-10 h-10 text-text-muted"
@@ -84,6 +88,7 @@ function SharedAnalysis({ shareId }) {
             viewBox="0 0 24 24"
             stroke="currentColor"
             strokeWidth={1.5}
+            aria-hidden="true"
           >
             <path
               strokeLinecap="round"
@@ -92,9 +97,9 @@ function SharedAnalysis({ shareId }) {
             />
           </svg>
 
-          <h2 className="text-lg font-semibold text-text">
+          <h1 className="text-lg font-semibold text-text">
             {t('shared.notFoundTitle')}
-          </h2>
+          </h1>
 
           <p className="text-sm text-text-muted">
             {t('shared.notFoundDesc')}
@@ -102,24 +107,24 @@ function SharedAnalysis({ shareId }) {
 
           <a
             href="/"
-            className="inline-flex items-center gap-2 mt-2 px-4 py-2 rounded-lg text-sm font-medium bg-primary hover:bg-primary-dark text-white transition-colors"
+            className="inline-flex items-center gap-2 mt-2 min-h-11 px-4 py-2 rounded-lg text-sm font-medium bg-primary hover:bg-primary-dark text-white transition-colors"
           >
             {t('shared.backHome')}
           </a>
         </div>
-      </div>
+      </main>
     );
   }
 
   // ---------- Success ----------
   return (
-    <div className="min-h-screen bg-surface text-text">
+    <main className="min-h-screen bg-surface text-text">
       {/* Header */}
       <header className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
           <div>
-            <a href="/" className="inline-block mb-1">
-              <span className="text-xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
+            <a href="/" className="inline-flex items-center min-h-11 mb-1">
+              <span className="text-xl font-bold bg-gradient-to-r from-primary-light to-accent bg-clip-text text-transparent">
                 {BRAND.name}
               </span>
             </a>
@@ -130,7 +135,7 @@ function SharedAnalysis({ shareId }) {
 
           <a
             href="/"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-primary hover:bg-primary-dark text-white transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-2 min-h-11 px-4 py-2 rounded-lg text-sm font-medium bg-primary hover:bg-primary-dark text-white transition-colors whitespace-nowrap"
           >
             {t('shared.tryApp')}
             <svg
@@ -139,6 +144,7 @@ function SharedAnalysis({ shareId }) {
               viewBox="0 0 24 24"
               stroke="currentColor"
               strokeWidth={2}
+              aria-hidden="true"
             >
               <path
                 strokeLinecap="round"
@@ -161,7 +167,7 @@ function SharedAnalysis({ shareId }) {
           />
         </Suspense>
       </header>
-    </div>
+    </main>
   );
 }
 

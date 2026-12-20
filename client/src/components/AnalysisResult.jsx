@@ -7,7 +7,7 @@ function getSectionMeta(key, t) {
     RESUMO_ARQUITETURAL: {
       label: t("section.RESUMO_ARQUITETURAL"),
       icon: (
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
         </svg>
       ),
@@ -18,7 +18,7 @@ function getSectionMeta(key, t) {
     STACK: {
       label: t("section.STACK"),
       icon: (
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
         </svg>
       ),
@@ -29,7 +29,7 @@ function getSectionMeta(key, t) {
     PONTOS_FORTES: {
       label: t("section.PONTOS_FORTES"),
       icon: (
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
       ),
@@ -40,7 +40,7 @@ function getSectionMeta(key, t) {
     PONTOS_FRACOS: {
       label: t("section.PONTOS_FRACOS"),
       icon: (
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4.5c-.77-.833-2.694-.833-3.464 0L3.34 16.5c-.77.833.192 2.5 1.732 2.5z" />
         </svg>
       ),
@@ -51,7 +51,7 @@ function getSectionMeta(key, t) {
     SUGESTOES_MELHORIA: {
       label: t("section.SUGESTOES_MELHORIA"),
       icon: (
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M13 10V3L4 14h7v7l9-11h-7z" />
         </svg>
       ),
@@ -62,7 +62,7 @@ function getSectionMeta(key, t) {
     TAREFAS_INICIANTES: {
       label: t("section.TAREFAS_INICIANTES"),
       icon: (
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
         </svg>
       ),
@@ -291,7 +291,7 @@ function LoadingMessages() {
   }, [messages.length]);
 
   return (
-    <div className="h-5 overflow-hidden">
+    <div className="h-5 overflow-hidden" aria-live="polite">
       <p className="text-sm animate-fade-in" key={msgIndex}>
         {messages[msgIndex]}
       </p>
@@ -328,20 +328,22 @@ function CopyButton({ text }) {
   };
   return (
     <button
+      type="button"
       onClick={handleCopy}
-      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer bg-surface-light/80 border border-white/10 text-text-muted hover:text-text hover:border-white/20 hover:bg-surface-light"
-      title="Copiar análise"
+      className="flex min-h-11 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer bg-surface-light/80 border border-white/10 text-text-muted hover:text-text hover:border-white/20 hover:bg-surface-light"
+      title={t("analysis.copyLabel")}
+      aria-label={t("analysis.copyLabel")}
     >
       {copied ? (
         <>
-          <svg className="w-3.5 h-3.5 text-accent-green" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg className="w-3.5 h-3.5 text-accent-green" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
           </svg>
           {t("analysis.copied")}
         </>
       ) : (
         <>
-          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
           </svg>
           {t("analysis.copy")}
@@ -364,11 +366,13 @@ function ExportButton({ text, repoName }) {
   };
   return (
     <button
+      type="button"
       onClick={handleExport}
-      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer bg-surface-light/80 border border-white/10 text-text-muted hover:text-text hover:border-white/20 hover:bg-surface-light"
-      title="Exportar como Markdown"
+      className="flex min-h-11 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer bg-surface-light/80 border border-white/10 text-text-muted hover:text-text hover:border-white/20 hover:bg-surface-light"
+      title={t("analysis.exportTitle")}
+      aria-label={t("analysis.exportLabel")}
     >
-      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
       </svg>
       {t("analysis.export")}
@@ -377,10 +381,15 @@ function ExportButton({ text, repoName }) {
 }
 
 export default function AnalysisResult({ analysis, analysisScope, fallback = false, loading, duration, repoName }) {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   if (loading) {
     return (
-      <div className="max-w-5xl mx-auto pb-12 space-y-4">
+      <div
+        className="max-w-5xl mx-auto pb-12 space-y-4"
+        role="status"
+        aria-live="polite"
+        aria-label={t("analysis.loadingAria")}
+      >
         <div className="flex flex-col items-center justify-center gap-4 mb-8 text-text-muted">
           <div className="relative w-20 h-20" aria-hidden="true">
             <div className="absolute inset-0 rounded-full border border-white/10" />
@@ -392,7 +401,7 @@ export default function AnalysisResult({ analysis, analysisScope, fallback = fal
           </div>
           <LoadingMessages />
           <p className="text-[11px] uppercase tracking-[0.22em] text-text-muted/55">
-            {lang === "pt" ? "A reunir evidências do repositório" : "Collecting repository evidence"}
+            {t("analysis.collectingEvidence")}
           </p>
         </div>
         <div className="grid gap-3 lg:grid-cols-2">
@@ -408,33 +417,33 @@ export default function AnalysisResult({ analysis, analysisScope, fallback = fal
   const hasAnalysisScope = Boolean(analysisScope && Array.isArray(analysisScope.filesRead));
   const filesRead = hasAnalysisScope ? analysisScope.filesRead : [];
   const truncatedFiles = Array.isArray(analysisScope?.truncatedFiles) ? analysisScope.truncatedFiles : [];
-  const isPt = lang === "pt";
 
   return (
     <div id="analysis-results" className="max-w-6xl mx-auto pb-16 space-y-5">
       <header className="panel-metal rounded-2xl p-5 sm:p-6 flex flex-col xl:flex-row xl:items-end gap-5 justify-between">
         <div className="min-w-0">
           <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-accent mb-2">
-            {isPt ? "REVISÃO DE ENGENHARIA / RELATÓRIO" : "ENGINEERING REVIEW / REPORT"}
+            {t("analysis.eyebrow")}
           </p>
           <h2 className="font-display text-2xl sm:text-3xl text-text tracking-tight break-words">
             {repoName || t("analysis.resultTitle")}
           </h2>
           <p className="mt-2 text-sm text-text-muted max-w-2xl">
-            {isPt
-              ? "Leitura organizada por tema, com acesso direto às secções e transparência sobre o código inspecionado."
-              : "A structured technical review with direct section navigation and a transparent record of inspected source."}
+            {t("analysis.subtitle")}
+          </p>
+          <p className="mt-1 text-xs text-text-muted/80">
+            {t("analysis.headerSubtitle")}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <span className="inline-flex items-center gap-2 rounded-lg border border-accent/20 bg-accent/5 px-3 py-2 text-xs text-accent">
-            <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+            <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
             {fallback
-              ? (isPt ? "Resumo de metadados" : "Metadata fallback")
+              ? t("analysis.badge.fallback")
               : hasAnalysisScope
-                ? (isPt ? "Revisão amostral" : "Sampled review")
-                : (isPt ? "Escopo não registado" : "Scope not recorded")}
+                ? t("analysis.badge.sampled")
+                : t("analysis.badge.noScope")}
           </span>
           {duration > 0 && (
             <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-text-muted tabular-nums">
@@ -451,12 +460,12 @@ export default function AnalysisResult({ analysis, analysisScope, fallback = fal
 
       <div className="grid grid-cols-1 lg:grid-cols-[220px_minmax(0,1fr)] gap-4 lg:gap-5 items-start">
         <aside className="lg:sticky lg:top-24 space-y-3 min-w-0">
-          <nav aria-label={isPt ? "Índice do relatório" : "Report index"} className="panel-metal rounded-2xl p-3">
+          <nav aria-label={t("analysis.reportIndexAria")} className="panel-metal rounded-2xl p-3">
             <div className="px-2 pb-2.5 flex items-center justify-between">
               <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-text-muted">
-                {isPt ? "ÍNDICE" : "REPORT INDEX"}
+                {t("analysis.reportIndex")}
               </p>
-              <span className="font-mono text-[10px] text-text-muted/60">{String(sections.length).padStart(2, "0")}</span>
+              <span className="font-mono text-[10px] text-text-muted/70">{String(sections.length).padStart(2, "0")}</span>
             </div>
             <div className="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0">
               {sections.map((section, index) => {
@@ -467,9 +476,9 @@ export default function AnalysisResult({ analysis, analysisScope, fallback = fal
                   <a
                     key={sectionId}
                     href={"#" + sectionId}
-                    className="group inline-flex shrink-0 lg:w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-text-muted hover:text-text hover:bg-white/[0.05] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent transition-colors"
+                    className="group inline-flex shrink-0 lg:w-full min-h-11 items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-text-muted hover:text-text hover:bg-white/[0.05] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent transition-colors"
                   >
-                    <span className="font-mono text-[10px] text-text-muted/45 group-hover:text-accent tabular-nums">
+                    <span className="font-mono text-[10px] text-text-muted/60 group-hover:text-accent tabular-nums">
                       {String(index + 1).padStart(2, "0")}
                     </span>
                     <span className="whitespace-nowrap lg:whitespace-normal">{label}</span>
@@ -482,34 +491,28 @@ export default function AnalysisResult({ analysis, analysisScope, fallback = fal
           <section className="rounded-2xl border border-white/10 bg-white/[0.025] p-4">
             <div className="flex items-center justify-between gap-3">
               <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-text-muted">
-                {isPt ? "JANELA DE EVIDÊNCIAS" : "EVIDENCE WINDOW"}
+                {t("analysis.evidenceWindow")}
               </p>
               <span className="font-mono text-xs text-accent tabular-nums">{hasAnalysisScope ? filesRead.length : "—"}</span>
             </div>
             <p className="mt-2 text-xs leading-relaxed text-text-muted">
               {fallback
-                ? (isPt
-                  ? "A geração por IA não foi concluída. A lista mostra ficheiros recuperados, não uma revisão concluída."
-                  : "AI generation did not complete. The list shows retrieved files, not a completed review.")
+                ? t("analysis.evidence.fallback")
                 : hasAnalysisScope
-                  ? (isPt
-                    ? "A análise usa uma amostra limitada do código, não o repositório inteiro."
-                    : "The review uses a bounded sample of source code, not the entire repository.")
-                  : (isPt
-                    ? "Este resultado em cache não contém o manifesto de ficheiros. Executa uma nova análise para registar as evidências."
-                    : "This cached result has no file manifest. Run a fresh analysis to record its evidence scope.")}
+                  ? t("analysis.evidence.sampled")
+                  : t("analysis.evidence.noScope")}
             </p>
             {hasAnalysisScope && filesRead.length > 0 && (
               <details className="mt-3 border-t border-white/[0.08] pt-3 group">
-                <summary className="cursor-pointer list-none flex items-center justify-between gap-2 text-xs font-medium text-text hover:text-accent">
-                  <span>{isPt ? "Ficheiros inspecionados" : "Inspected files"}</span>
-                  <span className="text-text-muted/60 group-open:rotate-180 transition-transform" aria-hidden="true">⌄</span>
+                <summary className="cursor-pointer list-none flex min-h-11 items-center justify-between gap-2 text-xs font-medium text-text hover:text-accent">
+                  <span>{t("analysis.inspectedFiles")}</span>
+                  <span className="text-text-muted/70 group-open:rotate-180 transition-transform" aria-hidden="true">⌄</span>
                 </summary>
                 <ul className="mt-2 space-y-1.5">
                   {filesRead.map((path) => (
                     <li key={path} className="flex items-start gap-2 text-[10px] font-mono leading-relaxed text-text-muted break-all">
-                      <span className="mt-1 h-1 w-1 rounded-full bg-accent/70 shrink-0" />
-                      <span>{path}{truncatedFiles.includes(path) ? (isPt ? " · truncado" : " · truncated") : ""}</span>
+                      <span className="mt-1 h-1 w-1 rounded-full bg-accent/70 shrink-0" aria-hidden="true" />
+                      <span>{path}{truncatedFiles.includes(path) ? t("analysis.truncatedSuffix") : ""}</span>
                     </li>
                   ))}
                 </ul>
@@ -517,7 +520,7 @@ export default function AnalysisResult({ analysis, analysisScope, fallback = fal
             )}
             {hasAnalysisScope && analysisScope?.treeTruncated && (
               <p className="mt-3 text-[10px] text-warning">
-                {isPt ? "A árvore do repositório também foi limitada." : "The repository tree was also truncated."}
+                {t("analysis.treeTruncated")}
               </p>
             )}
           </section>
@@ -546,11 +549,11 @@ export default function AnalysisResult({ analysis, analysisScope, fallback = fal
                 className={"scroll-mt-28 min-w-0 rounded-2xl border " + meta.border + " bg-gradient-to-br " + meta.gradient + " panel-metal p-4 sm:p-5 " + (isPaired ? "" : "md:col-span-2")}
               >
                 <header className="flex items-start gap-3 pb-4 mb-4 border-b border-white/[0.07]">
-                  <div className={"w-9 h-9 rounded-xl " + meta.iconBg + " flex items-center justify-center shrink-0"}>
+                  <div className={"w-9 h-9 rounded-xl " + meta.iconBg + " flex items-center justify-center shrink-0"} aria-hidden="true">
                     {meta.icon}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="font-mono text-[10px] tracking-[0.16em] text-text-muted/55 tabular-nums">
+                    <p className="font-mono text-[10px] tracking-[0.16em] text-text-muted/70 tabular-nums">
                       {String(index + 1).padStart(2, "0")} / {String(sections.length).padStart(2, "0")}
                     </p>
                     <h3 className="mt-1 text-base sm:text-lg font-semibold tracking-tight text-text">

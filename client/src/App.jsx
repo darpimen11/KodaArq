@@ -15,6 +15,7 @@ import { validateRepoBeforeAnalysis } from "./lib/githubClient";
 import { StorageSync } from "./lib/apiKeyStorage";
 import { API_CONFIG } from "./constants/config";
 import { BRAND, STORAGE } from "./brand";
+import { usePrefersReducedMotion } from "./hooks/usePrefersReducedMotion";
 
 // Lazy-loaded heavy components
 const ArchitectureGraph = lazy(() => import("./components/ArchitectureGraph"));
@@ -94,20 +95,21 @@ function AppMain() {
   const fetchedRepoRef = useRef("");
   const { t, lang, toggleLang } = useI18n();
   const { canMakeRequest, incrementUsage, hasUserKey, setHasUserKey } = useUsageTracker();
+  const prefersReducedMotion = usePrefersReducedMotion();
 
   const langMismatch = analysis && analysisLang && lang !== analysisLang;
   const serviceDisabled = Boolean(serviceUnavailable?.until && serviceUnavailable.until > Date.now());
 
   const repoName = currentRepoUrl.match(/github\.com\/([^/]+\/[^/]+)/)?.[1] || "";
   const heroStats = [
-    { value: "6", label: lang === "pt" ? "camadas de leitura" : "analysis layers" },
-    { value: "<10s", label: lang === "pt" ? "tempo alvo" : "target turnaround" },
-    { value: "SVG", label: lang === "pt" ? "visuais nativos" : "native visuals" },
+    { value: "6", label: t("hero.stat.sections") },
+    { value: "8", label: t("hero.stat.files") },
+    { value: "SVG", label: t("hero.stat.svg") },
   ];
   const heroSignals = [
-    lang === "pt" ? "arquitetura" : "architecture",
-    lang === "pt" ? "stack" : "stack",
-    lang === "pt" ? "saúde do repo" : "repo health",
+    t("hero.signal.architecture"),
+    t("hero.signal.stack"),
+    t("hero.signal.health"),
   ];
 
   useEffect(() => {
@@ -117,7 +119,6 @@ function AppMain() {
       if (!rawUsage) {
         const initial = { count: API_CONFIG.MAX_FREE_REQUESTS, lastReset: Date.now() };
         localStorage.setItem(API_CONFIG.STORAGE_KEYS.USAGE, JSON.stringify(initial));
-        console.log("[usage] initialized", initial);
         window.dispatchEvent(new CustomEvent(StorageSync.EVENT_NAME));
         return;
       }
@@ -125,16 +126,14 @@ function AppMain() {
       const usage = JSON.parse(rawUsage);
       const lastReset = Number(usage?.lastReset || usage?.lastResetAt || 0);
       const hoursSinceReset = lastReset ? (Date.now() - lastReset) / 3600000 : Infinity;
-      console.log("[usage] hours since reset", hoursSinceReset);
 
       if (hoursSinceReset >= 24) {
         const resetData = { count: API_CONFIG.MAX_FREE_REQUESTS, lastReset: Date.now() };
         localStorage.setItem(API_CONFIG.STORAGE_KEYS.USAGE, JSON.stringify(resetData));
-        console.log("[usage] auto reset executed", resetData);
         window.dispatchEvent(new CustomEvent(StorageSync.EVENT_NAME));
       }
-    } catch (error) {
-      console.log("[usage] reset check failed", error);
+    } catch {
+      // Keep app stable if storage is unavailable
     }
   }, []);
 
@@ -143,10 +142,9 @@ function AppMain() {
       const key = localStorage.getItem(API_CONFIG.STORAGE_KEYS.USER_API_KEY);
       if (key) {
         setHasUserKey(true);
-        console.log("[api-key] key restored from localStorage");
       }
-    } catch (error) {
-      console.log("[api-key] restore failed", error);
+    } catch {
+      // Keep app stable if storage is unavailable
     }
   }, [setHasUserKey]);
 
@@ -230,11 +228,11 @@ function AppMain() {
         setRepoErrorType(validation.error || "API_ERROR");
         const messageByType = {
           INVALID_FORMAT: t("repo.validation.invalidFormat"),
-          NOT_FOUND: "Repositório não encontrado ou é privado",
+          NOT_FOUND: t("repo.validation.notFound"),
           NETWORK_ERROR: t("repo.validation.network"),
-          FORBIDDEN: "Rate limit do GitHub. Tente em 1 min",
-          PRIVATE: "Este repositório é privado. Análise indisponível.",
-          EMPTY: "Repositório vazio. Não há código para analisar.",
+          FORBIDDEN: t("repo.validation.forbidden"),
+          PRIVATE: t("repo.validation.private"),
+          EMPTY: t("repo.validation.empty"),
         };
         throw new Error(messageByType[validation.error] || t("repo.validation.generic"));
       }
@@ -280,7 +278,10 @@ function AppMain() {
 
       // Scroll to results after a brief delay
       setTimeout(() => {
-        document.getElementById("analysis-results")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        document.getElementById("analysis-results")?.scrollIntoView({
+          behavior: prefersReducedMotion ? "auto" : "smooth",
+          block: "start",
+        });
       }, 300);
     } catch (err) {
       setDuration(Date.now() - start);
@@ -296,7 +297,7 @@ function AppMain() {
         return;
       }
 
-      let message = backendError?.error || err.message || "Error analyzing repository.";
+      let message = backendError?.error || err.message || t("error.generic");
       if (typeof message === "object") message = JSON.stringify(message);
       let details = backendError?.details || "";
       if (typeof details === "object") details = JSON.stringify(details);
@@ -324,8 +325,8 @@ function AppMain() {
   return (
     <div className="min-h-screen bg-surface">
       {/* Skip to content */}
-      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[60] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-primary focus:text-white focus:outline-none">
-        Skip to main content
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[60] focus:px-4 focus:py-3 focus:min-h-11 focus:rounded-lg focus:bg-primary focus:text-white focus:outline-none">
+        {t("skip.link")}
       </a>
 
       {/* Header */}
@@ -350,22 +351,24 @@ function AppMain() {
             </div>
           </div>
 
-          <nav className="ml-auto flex items-center gap-2" aria-label="Site navigation">
+          <nav className="ml-auto flex items-center gap-2" aria-label={t("nav.label")}>
             <Suspense fallback={<div className="w-24 h-8 bg-white/5 rounded-full animate-pulse" />}>
               <UsageIndicator />
             </Suspense>
             <button
+              type="button"
               onClick={() => setShowApiKeyModal(true)}
-              className="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/[0.04] border border-white/[0.08] text-[11px] font-semibold text-text-muted hover:text-text hover:border-primary/30 transition-all cursor-pointer"
+              className="hidden md:inline-flex min-h-11 items-center gap-1.5 px-3 py-2 rounded-lg bg-white/[0.04] border border-white/[0.08] text-[11px] font-semibold text-text-muted hover:text-text hover:border-primary/30 transition-all cursor-pointer"
             >
-              🔑 {t("apiKey.cta.use")}
+              <span aria-hidden="true">🔑</span> {t("apiKey.cta.use")}
             </button>
             {/* Language Toggle */}
             <button
+              type="button"
               onClick={toggleLang}
-              className="flex items-center justify-center w-8 h-8 rounded-lg bg-white/[0.04] border border-white/[0.08] hover:border-primary/30 hover:bg-primary/5 transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              title={lang === "en" ? "Mudar para Português" : "Switch to English"}
-              aria-label={lang === "en" ? "Switch to Portuguese" : "Mudar para Inglês"}
+              className="flex items-center justify-center min-w-11 min-h-11 rounded-lg bg-white/[0.04] border border-white/[0.08] hover:border-primary/30 hover:bg-primary/5 transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              title={lang === "en" ? t("lang.switchToPt") : t("lang.switchToEn")}
+              aria-label={lang === "en" ? t("lang.ariaSwitchToPt") : t("lang.ariaSwitchToEn")}
             >
               <span className="text-[10px] font-bold" aria-hidden="true">{lang === "en" ? "EN" : "PT"}</span>
             </button>
@@ -373,9 +376,9 @@ function AppMain() {
               href={BRAND.author.linkedin}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-center w-8 h-8 rounded-lg bg-white/[0.04] border border-white/[0.08] text-text-muted hover:text-[#0A66C2] hover:border-[#0A66C2]/30 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="flex items-center justify-center min-w-11 min-h-11 rounded-lg bg-white/[0.04] border border-white/[0.08] text-text-muted hover:text-[#0A66C2] hover:border-[#0A66C2]/30 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               title="LinkedIn"
-              aria-label="Visit LinkedIn profile"
+              aria-label={t("social.linkedin")}
             >
               <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" />
@@ -385,9 +388,9 @@ function AppMain() {
               href={BRAND.repoUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-center w-8 h-8 rounded-lg bg-white/[0.04] border border-white/[0.08] text-text-muted hover:text-text hover:border-white/20 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="flex items-center justify-center min-w-11 min-h-11 rounded-lg bg-white/[0.04] border border-white/[0.08] text-text-muted hover:text-text hover:border-white/20 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               title="GitHub"
-              aria-label="View source on GitHub"
+              aria-label={t("social.githubRepo")}
             >
               <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z" />
@@ -415,7 +418,7 @@ function AppMain() {
               </div>
 
               <p className="text-[11px] uppercase tracking-[0.32em] text-text-muted/70 mb-5 eyebrow-line animate-fade-in">
-                {lang === "pt" ? "Inteligência de repositórios em linguagem humana" : "Repository intelligence in human language"}
+                {t("hero.eyebrow")}
               </p>
               <h2 className="font-display text-[2.8rem] sm:text-[4.6rem] lg:text-[5.6rem] font-semibold text-text leading-[0.95] mb-6 tracking-[-0.03em] animate-fade-in" style={{ animationDelay: '100ms' }}>
                 {t("hero.title1")}
@@ -431,7 +434,7 @@ function AppMain() {
               <div className="flex flex-wrap gap-3 mb-10 animate-fade-in" style={{ animationDelay: '260ms' }}>
                 {heroSignals.map((signal) => (
                   <span key={signal} className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full panel-metal text-xs uppercase tracking-[0.2em] text-text-muted/85">
-                    <span className="w-1.5 h-1.5 rounded-full bg-primary-light" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-primary-light" aria-hidden="true" />
                     {signal}
                   </span>
                 ))}
@@ -463,9 +466,9 @@ function AppMain() {
               {!hasUserKey && (
                 <div className="animate-fade-in max-w-3xl mx-auto mb-8 p-6 rounded-[2rem] bg-primary/[0.04] border border-primary/10 backdrop-blur-sm text-center">
                    <p className="text-sm text-text-muted leading-relaxed">
-                     ⚡ {t("apiKey.banner.info")}
+                     <span aria-hidden="true">⚡ </span>{t("apiKey.banner.info")}
                      <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" className="ml-2 text-primary-light hover:text-primary underline font-medium transition-all">
-                        {t("apiKey.banner.link")} →
+                        {t("apiKey.banner.link")} <span aria-hidden="true">→</span>
                      </a>
                    </p>
                 </div>
@@ -473,10 +476,11 @@ function AppMain() {
 
               <div className="flex justify-center mb-6">
                 <button
+                  type="button"
                   onClick={() => setShowApiKeyModal(true)}
-                  className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/[0.04] border border-white/[0.08] text-xs font-semibold text-text-muted hover:text-text hover:border-primary/30 transition-all cursor-pointer"
+                  className="flex min-h-11 items-center gap-2 px-4 py-2 rounded-xl bg-white/[0.04] border border-white/[0.08] text-xs font-semibold text-text-muted hover:text-text hover:border-primary/30 transition-all cursor-pointer"
                 >
-                  <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
                     <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
                   </svg>
@@ -497,27 +501,44 @@ function AppMain() {
               {pendingRepoValidation?.repoData && (
                 <div className="animate-fade-in mt-5 max-w-3xl mx-auto p-5 rounded-[1.6rem] bg-white/[0.03] border border-white/[0.08]">
                   <p className="text-xs uppercase tracking-[0.2em] text-text-muted/70 mb-3">
-                    {lang === "pt" ? "Preview do repositório" : "Repository preview"}
+                    {t("preview.title")}
                   </p>
-                  <div className="space-y-1.5 text-sm text-text-muted">
-                    <p><span className="text-text font-semibold">Nome:</span> {pendingRepoValidation.repoData.full_name}</p>
-                    <p><span className="text-text font-semibold">Descrição:</span> {pendingRepoValidation.repoData.description || "—"}</p>
-                    <p><span className="text-text font-semibold">Linguagem:</span> {pendingRepoValidation.repoData.language || "—"}</p>
-                    <p><span className="text-text font-semibold">Stars/Forks:</span> {pendingRepoValidation.repoData.stargazers_count || 0} / {pendingRepoValidation.repoData.forks_count || 0}</p>
-                    <p><span className="text-text font-semibold">Atualizado:</span> {new Date(pendingRepoValidation.repoData.updated_at).toLocaleString()}</p>
-                  </div>
-                  <div className="mt-4 flex gap-2">
+                  <dl className="space-y-1.5 text-sm text-text-muted">
+                    <div className="flex flex-wrap gap-x-1.5">
+                      <dt className="text-text font-semibold">{t("preview.name")}</dt>
+                      <dd>{pendingRepoValidation.repoData.full_name}</dd>
+                    </div>
+                    <div className="flex flex-wrap gap-x-1.5">
+                      <dt className="text-text font-semibold">{t("preview.description")}</dt>
+                      <dd>{pendingRepoValidation.repoData.description || "—"}</dd>
+                    </div>
+                    <div className="flex flex-wrap gap-x-1.5">
+                      <dt className="text-text font-semibold">{t("preview.language")}</dt>
+                      <dd>{pendingRepoValidation.repoData.language || "—"}</dd>
+                    </div>
+                    <div className="flex flex-wrap gap-x-1.5">
+                      <dt className="text-text font-semibold">{t("preview.stats")}</dt>
+                      <dd>{pendingRepoValidation.repoData.stargazers_count || 0} / {pendingRepoValidation.repoData.forks_count || 0}</dd>
+                    </div>
+                    <div className="flex flex-wrap gap-x-1.5">
+                      <dt className="text-text font-semibold">{t("preview.updated")}</dt>
+                      <dd>{new Date(pendingRepoValidation.repoData.updated_at).toLocaleString(lang === "pt" ? "pt-BR" : "en")}</dd>
+                    </div>
+                  </dl>
+                  <div className="mt-4 flex flex-wrap gap-2">
                     <button
+                      type="button"
                       onClick={() => handleAnalyze(pendingRepoValidation.repoPath, { confirmed: true, prevalidated: pendingRepoValidation, keepPending: true })}
-                      className="px-4 py-2 rounded-lg text-xs font-semibold bg-primary/20 border border-primary/30 text-primary-light hover:bg-primary/30 transition-all cursor-pointer"
+                      className="min-h-11 px-4 py-2 rounded-lg text-xs font-semibold bg-primary/20 border border-primary/30 text-primary-light hover:bg-primary/30 transition-all cursor-pointer"
                     >
-                      {lang === "pt" ? "Confirmar análise" : "Confirm analysis"}
+                      {t("preview.confirm")}
                     </button>
                     <button
+                      type="button"
                       onClick={() => setPendingRepoValidation(null)}
-                      className="px-4 py-2 rounded-lg text-xs font-semibold bg-white/[0.03] border border-white/[0.08] text-text-muted hover:text-text transition-all cursor-pointer"
+                      className="min-h-11 px-4 py-2 rounded-lg text-xs font-semibold bg-white/[0.03] border border-white/[0.08] text-text-muted hover:text-text transition-all cursor-pointer"
                     >
-                      {lang === "pt" ? "Cancelar" : "Cancel"}
+                      {t("preview.cancel")}
                     </button>
                   </div>
                 </div>
@@ -527,10 +548,8 @@ function AppMain() {
             <div className="relative animate-fade-in-scale" style={{ animationDelay: '220ms' }}>
               <div className="hero-card rounded-[2rem] p-6 sm:p-7 editorial-grid overflow-hidden">
                 <div className="flex items-center justify-between mb-8">
-                  <div>
-                  </div>
                   <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/20 border border-white/8 text-[10px] uppercase tracking-[0.26em] text-accent">
-                    live
+                    {t("hero.panel.live")}
                   </div>
                 </div>
 
@@ -546,20 +565,20 @@ function AppMain() {
                 <div className="rounded-[1.5rem] bg-black/25 border border-white/8 p-4 sm:p-5 mb-4">
                   <div className="flex items-center justify-between mb-4">
                     <span className="text-[10px] uppercase tracking-[0.3em] text-text-muted/65">
-                      {lang === "pt" ? "Painel de análise" : "analysis panel"}
+                      {t("hero.panel.title")}
                     </span>
                     <span className="text-[10px] px-2 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary-light uppercase tracking-[0.18em]">
-                      {lang === "pt" ? "profundo" : "deep"}
+                      {t("hero.panel.badge")}
                     </span>
                   </div>
                   <div className="space-y-3">
                     {[
-                      lang === "pt" ? "Resumo arquitetural com contexto" : "Architectural summary with context",
-                      lang === "pt" ? "Stack lida como mapa de decisão" : "Stack framed as a decision map",
-                      lang === "pt" ? "Sinais fortes, fracos e próximas ações" : "Strengths, weaknesses and next actions",
+                      t("hero.panel.line1"),
+                      t("hero.panel.line2"),
+                      t("hero.panel.line3"),
                     ].map((line, index) => (
                       <div key={line} className="flex items-center gap-3">
-                        <span className={`w-2 h-2 rounded-full ${index === 0 ? "bg-primary-light" : index === 1 ? "bg-accent" : "bg-accent-green"}`} />
+                        <span className={`w-2 h-2 rounded-full ${index === 0 ? "bg-primary-light" : index === 1 ? "bg-accent" : "bg-accent-green"}`} aria-hidden="true" />
                         <span className="text-sm text-text-muted">{line}</span>
                       </div>
                     ))}
@@ -569,22 +588,18 @@ function AppMain() {
                 <div className="grid sm:grid-cols-2 gap-3">
                   <div className="rounded-[1.4rem] bg-white/[0.03] border border-white/8 p-4">
                     <p className="text-[10px] uppercase tracking-[0.26em] text-text-muted/65 mb-2">
-                      {lang === "pt" ? "Experiência" : "experience"}
+                      {t("hero.panel.experienceTitle")}
                     </p>
                     <p className="text-sm text-text-muted leading-relaxed">
-                      {lang === "pt"
-                        ? "Uma composição mais editorial, com contraste alto, profundidade e leitura mais imediata."
-                        : "A more editorial composition with stronger contrast, depth and faster scanability."}
+                      {t("hero.panel.experienceDesc")}
                     </p>
                   </div>
                   <div className="rounded-[1.4rem] bg-white/[0.03] border border-white/8 p-4">
                     <p className="text-[10px] uppercase tracking-[0.26em] text-text-muted/65 mb-2">
-                      {lang === "pt" ? "Assinatura visual" : "visual signature"}
+                      {t("hero.panel.signatureTitle")}
                     </p>
                     <p className="text-sm text-text-muted leading-relaxed">
-                      {lang === "pt"
-                        ? "Bronze quente, ciano oxidado, vidro escuro e tipografia de revista técnica."
-                        : "Warm bronze, oxidized cyan, dark glass and technical-magazine typography."}
+                      {t("hero.panel.signatureDesc")}
                     </p>
                   </div>
                 </div>
@@ -598,8 +613,9 @@ function AppMain() {
               <div className="flex items-center justify-between mb-3">
                 <span className="text-[10px] text-text-muted/70 uppercase tracking-[0.26em] font-medium">{t("history.title")}</span>
                 <button
+                  type="button"
                   onClick={clearHistory}
-                  className="text-[10px] text-text-muted/40 hover:text-danger transition-colors cursor-pointer"
+                  className="min-h-11 px-2 text-[10px] text-text-muted/70 hover:text-danger transition-colors cursor-pointer"
                 >
                   {t("history.clear")}
                 </button>
@@ -607,11 +623,12 @@ function AppMain() {
               <div className="flex flex-wrap gap-3">
                 {history.slice(0, 5).map((item) => (
                   <button
+                    type="button"
                     key={item.url}
                     onClick={() => handleHistoryClick(item.url)}
-                    className="flex items-center gap-2 px-4 py-3 rounded-[1.1rem] panel-metal text-xs text-text-muted hover:text-text hover:border-primary/25 hover:bg-primary/[0.04] transition-all cursor-pointer group"
+                    className="flex min-h-11 items-center gap-2 px-4 py-3 rounded-[1.1rem] panel-metal text-xs text-text-muted hover:text-text hover:border-primary/25 hover:bg-primary/[0.04] transition-all cursor-pointer group"
                   >
-                    <svg className="w-3.5 h-3.5 text-text-muted/40 group-hover:text-primary-light transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg className="w-3.5 h-3.5 text-text-muted/40 group-hover:text-primary-light transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
                     <span className="font-medium">{item.name}</span>
@@ -671,15 +688,16 @@ function AppMain() {
         {langMismatch && (
           <div className="max-w-4xl lg:max-w-5xl mx-auto mb-4 animate-fade-in">
             <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-warning/[0.08] border border-warning/15 text-sm backdrop-blur-sm">
-              <svg className="w-4.5 h-4.5 text-warning shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-4.5 h-4.5 text-warning shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
               <span className="text-text-muted text-xs flex-1">
                 {t("analysis.langMismatch")}
               </span>
               <button
+                type="button"
                 onClick={() => handleAnalyze(currentRepoUrl, { forceRefresh: true })}
-                className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary/15 border border-primary/25 text-primary-light hover:bg-primary/25 transition-all cursor-pointer"
+                className="shrink-0 min-h-11 px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary/15 border border-primary/25 text-primary-light hover:bg-primary/25 transition-all cursor-pointer"
               >
                 {t("analysis.reAnalyze")}
               </button>
@@ -690,15 +708,16 @@ function AppMain() {
         {analysis && lastFromCache && (
           <div className="max-w-4xl lg:max-w-5xl mx-auto mb-4 animate-fade-in">
             <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-primary/[0.08] border border-primary/20 text-sm backdrop-blur-sm">
-              <span className="text-xs text-primary-light">⚡ {t("analysis.cache.badge")}</span>
+              <span className="text-xs text-primary-light"><span aria-hidden="true">⚡ </span>{t("analysis.cache.badge")}</span>
               <span className="text-text-muted text-xs flex-1">
                 {cacheAgeHours !== null
-                  ? `${t("analysis.cache.desc")} (${Math.max(0, Math.floor(cacheAgeHours))}${lang === "pt" ? "h atrás" : "h ago"})`
+                  ? `${t("analysis.cache.desc")} ${t("analysis.cache.hoursAgo").replace("{hours}", String(Math.max(0, Math.floor(cacheAgeHours))))}`
                   : t("analysis.cache.desc")}
               </span>
               <button
+                type="button"
                 onClick={() => handleAnalyze(currentRepoUrl, { forceRefresh: true })}
-                className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary/15 border border-primary/25 text-primary-light hover:bg-primary/25 transition-all cursor-pointer"
+                className="shrink-0 min-h-11 px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary/15 border border-primary/25 text-primary-light hover:bg-primary/25 transition-all cursor-pointer"
               >
                 {t("analysis.cache.refresh")}
               </button>
@@ -746,11 +765,11 @@ function AppMain() {
             </p>
 
             <div className="flex items-center gap-3">
-              <span className="text-text-muted/50 text-xs">{t("footer.author")}</span>
-              <a href={BRAND.author.linkedin} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center w-7 h-7 rounded-lg bg-white/[0.04] border border-white/[0.08] text-text-muted/50 hover:text-[#0A66C2] hover:border-[#0A66C2]/30 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" title="LinkedIn" aria-label="Visit LinkedIn profile">
+              <span className="text-text-muted/70 text-xs">{t("footer.author")}</span>
+              <a href={BRAND.author.linkedin} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center min-w-11 min-h-11 rounded-lg bg-white/[0.04] border border-white/[0.08] text-text-muted/50 hover:text-[#0A66C2] hover:border-[#0A66C2]/30 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" title="LinkedIn" aria-label={t("social.linkedin")}>
                 <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
               </a>
-              <a href="https://github.com/darpimen11" target="_blank" rel="noopener noreferrer" className="flex items-center justify-center w-7 h-7 rounded-lg bg-white/[0.04] border border-white/[0.08] text-text-muted/50 hover:text-text hover:border-white/20 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" title="GitHub" aria-label="View GitHub profile">
+              <a href={BRAND.author.github} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center min-w-11 min-h-11 rounded-lg bg-white/[0.04] border border-white/[0.08] text-text-muted/50 hover:text-text hover:border-white/20 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" title="GitHub" aria-label={t("social.githubProfile")}>
                 <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
               </a>
             </div>
@@ -775,7 +794,7 @@ function App() {
   const shareMatch = window.location.pathname.match(/^\/share\/([^/?#]+)/);
   if (shareMatch) {
     return (
-      <Suspense fallback={<div className="min-h-screen bg-bg" />}>
+      <Suspense fallback={<div className="min-h-screen bg-surface" />}>
         <SharedAnalysis shareId={shareMatch[1]} />
       </Suspense>
     );

@@ -1,29 +1,29 @@
-import React from 'react';
-import { useUsageTracker } from '../hooks/useUsageTracker';
-import { useI18n } from '../useI18n';
+import React from "react";
+import { useUsageTracker } from "../hooks/useUsageTracker";
+import { useI18n } from "../useI18n";
 
 export function UsageIndicator() {
   const { hasUserKey, remainingRequests, hasReachedLimit } = useUsageTracker();
   const { t } = useI18n();
 
-  const baseClasses = "inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full text-sm font-bold transition-all duration-300 shadow-lg scale-105 sm:scale-100 hover:scale-105 active:scale-95";
-  
+  const baseClasses = "inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition-colors duration-200 shadow-md";
+
   if (hasUserKey) {
     return (
-      <div className={`${baseClasses} bg-gradient-to-br from-primary-light/85 to-accent/85 border border-white/20 text-white shadow-primary/30`}>
-        <span className="text-base">🔑</span>
+      <div role="status" aria-label={t("apiKey.usage.aria")} className={`${baseClasses} bg-primary-dark border border-primary-light/30 text-white shadow-primary/20`}>
+        <span aria-hidden="true">🔑</span>
         <span>{t("apiKey.usage.userKey")}</span>
       </div>
     );
   }
 
-  const statusClasses = hasReachedLimit 
-    ? "bg-gradient-to-br from-danger/70 to-danger/90 border border-danger/40 text-white animate-pulse" 
-    : "bg-gradient-to-br from-primary/85 to-accent/80 border border-white/20 text-white shadow-primary/30";
+  const statusClasses = hasReachedLimit
+    ? "bg-danger/15 border border-danger/40 text-danger"
+    : "bg-primary-dark border border-primary-light/30 text-white shadow-primary/20";
 
   return (
-    <div className={`${baseClasses} ${statusClasses}`}>
-      <span className="text-base">{hasReachedLimit ? "❌" : "⚡"}</span>
+    <div role="status" aria-label={t("apiKey.usage.aria")} className={`${baseClasses} ${statusClasses}`}>
+      <span aria-hidden="true">{hasReachedLimit ? "❌" : "⚡"}</span>
       <span>
         {hasReachedLimit
           ? `0 ${t("apiKey.usage.remaining")}`
