@@ -76,6 +76,8 @@ function persistServiceUnavailable(state) {
 
 function AppMain() {
   const [analysis, setAnalysis] = useState("");
+  const [analysisScope, setAnalysisScope] = useState(null);
+  const [analysisFallback, setAnalysisFallback] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [repoErrorType, setRepoErrorType] = useState(null);
@@ -209,6 +211,8 @@ function AppMain() {
     }
     
     setAnalysis("");
+    setAnalysisScope(null);
+    setAnalysisFallback(false);
     setError("");
     setRepoErrorType(null);
     setDuration(0);
@@ -249,6 +253,8 @@ function AppMain() {
       const elapsed = Date.now() - start;
       setDuration(elapsed);
       setAnalysis(result.analysis);
+      setAnalysisScope(result.analysisScope || null);
+      setAnalysisFallback(Boolean(result.fallback));
       setAnalysisLang(lang);
       setServiceUnavailable(null);
       persistServiceUnavailable(null);
@@ -712,7 +718,7 @@ function AppMain() {
           </div>
         )}
         <Suspense fallback={<div className="max-w-3xl mx-auto space-y-4"><div className="skeleton h-48 rounded-2xl" /><div className="skeleton h-48 rounded-2xl" /></div>}>
-          <AnalysisResult analysis={analysis} loading={loading} duration={duration} repoName={repoName} />
+          <AnalysisResult analysis={analysis} analysisScope={analysisScope} fallback={analysisFallback} loading={loading} duration={duration} repoName={repoName} />
         </Suspense>
 
         {/* Copilot CLI Showcase — temporary until 2026-02-16 15:00 BRT */}

@@ -1,7 +1,9 @@
+// Manual integration check against the live Gemini API.
+// Run explicitly with: node scripts/manual-gemini-check.js (never part of npm test).
 import dotenv from "dotenv";
 dotenv.config();
 
-import { GeminiService } from "./services/gemini.js";
+import { GeminiService } from "../services/gemini.js";
 
 const g = new GeminiService();
 

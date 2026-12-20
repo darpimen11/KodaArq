@@ -375,40 +375,28 @@ function ExportButton({ text, repoName }) {
   );
 }
 
-export default function AnalysisResult({ analysis, loading, duration, repoName }) {
-  const { t } = useI18n();
+export default function AnalysisResult({ analysis, analysisScope, fallback = false, loading, duration, repoName }) {
+  const { t, lang } = useI18n();
   if (loading) {
     return (
-      <div className="max-w-3xl mx-auto pb-12 space-y-4">
+      <div className="max-w-5xl mx-auto pb-12 space-y-4">
         <div className="flex flex-col items-center justify-center gap-4 mb-8 text-text-muted">
-          <div className="relative w-24 h-24">
-            {/* Outer orbit */}
-            <div className="absolute inset-0 rounded-full border border-white/5 animate-spin" style={{ animationDuration: '8s' }} />
-            {/* Middle orbit */}
-            <div className="absolute inset-3 rounded-full border border-primary/20 animate-spin" style={{ animationDuration: '5s', animationDirection: 'reverse' }} />
-            {/* Inner orbit */}
-            <div className="absolute inset-6 rounded-full border border-accent/15 animate-spin" style={{ animationDuration: '3s' }} />
-            {/* Orbiting dots */}
-            <div className="absolute inset-0 animate-spin" style={{ animationDuration: '3s' }}>
-              <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-primary-light shadow-lg shadow-primary/40" />
-            </div>
-            <div className="absolute inset-0 animate-spin" style={{ animationDuration: '5s', animationDirection: 'reverse' }}>
-              <div className="absolute top-1/2 right-0 translate-x-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-accent shadow-lg shadow-accent/40" />
-            </div>
-            <div className="absolute inset-0 animate-spin" style={{ animationDuration: '8s' }}>
-              <div className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 w-1.5 h-1.5 rounded-full bg-accent-green shadow-lg shadow-accent-green/40" />
-            </div>
-            {/* Center pulse */}
+          <div className="relative w-20 h-20" aria-hidden="true">
+            <div className="absolute inset-0 rounded-full border border-white/10" />
+            <div className="absolute inset-2 rounded-full border border-primary/35 border-t-primary-light animate-spin" style={{ animationDuration: "1.6s" }} />
+            <div className="absolute inset-5 rounded-full border border-accent/25 border-b-accent animate-spin" style={{ animationDuration: "2.4s", animationDirection: "reverse" }} />
             <div className="absolute inset-0 flex items-center justify-center">
-              <div className="w-6 h-6 rounded-full bg-gradient-to-br from-primary/30 to-accent/20 animate-pulse" />
-              <div className="absolute w-3 h-3 rounded-full bg-primary-light/60" />
+              <span className="h-2.5 w-2.5 rounded-full bg-primary-light shadow-[0_0_18px_rgba(239,178,127,.45)]" />
             </div>
           </div>
           <LoadingMessages />
+          <p className="text-[11px] uppercase tracking-[0.22em] text-text-muted/55">
+            {lang === "pt" ? "A reunir evidências do repositório" : "Collecting repository evidence"}
+          </p>
         </div>
-        {[0, 1, 2, 3, 4, 5].map((i) => (
-          <SkeletonCard key={i} delay={i * 100} />
-        ))}
+        <div className="grid gap-3 lg:grid-cols-2">
+          {[0, 1, 2, 3].map((i) => <SkeletonCard key={i} delay={i * 70} />)}
+        </div>
       </div>
     );
   }
@@ -416,72 +404,164 @@ export default function AnalysisResult({ analysis, loading, duration, repoName }
   if (!analysis) return null;
 
   const sections = parseSections(analysis);
+  const hasAnalysisScope = Boolean(analysisScope && Array.isArray(analysisScope.filesRead));
+  const filesRead = hasAnalysisScope ? analysisScope.filesRead : [];
+  const truncatedFiles = Array.isArray(analysisScope?.truncatedFiles) ? analysisScope.truncatedFiles : [];
+  const isPt = lang === "pt";
 
   return (
-    <div id="analysis-results" className="max-w-3xl md:max-w-5xl mx-auto pb-16 space-y-5">
-      {/* Results header with actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-4 mb-3 panel-metal rounded-[1.75rem] px-5 py-4">
-        <div className="flex items-center gap-2 flex-1 min-w-0">
-          <div className="h-px flex-1 bg-gradient-to-r from-transparent via-white/10 to-transparent sm:hidden" />
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-text-muted font-medium uppercase tracking-[0.28em] whitespace-nowrap eyebrow-line pl-0 sm:pl-0">{t("analysis.resultTitle")}</span>
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-accent-green/15 text-accent-green border border-accent-green/20">
-              {sections.length} {t("analysis.sections")}
-            </span>
-            {duration > 0 && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-primary/10 text-primary-light border border-primary/20">
-                <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                {(duration / 1000).toFixed(1)}s
-              </span>
-            )}
-          </div>
-          <div className="h-px flex-1 bg-gradient-to-r from-transparent via-white/10 to-transparent" />
+    <div id="analysis-results" className="max-w-6xl mx-auto pb-16 space-y-5">
+      <header className="panel-metal rounded-2xl p-5 sm:p-6 flex flex-col xl:flex-row xl:items-end gap-5 justify-between">
+        <div className="min-w-0">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-accent mb-2">
+            {isPt ? "REVISÃO DE ENGENHARIA / RELATÓRIO" : "ENGINEERING REVIEW / REPORT"}
+          </p>
+          <h2 className="font-display text-2xl sm:text-3xl text-text tracking-tight break-words">
+            {repoName || t("analysis.resultTitle")}
+          </h2>
+          <p className="mt-2 text-sm text-text-muted max-w-2xl">
+            {isPt
+              ? "Leitura organizada por tema, com acesso direto às secções e transparência sobre o código inspecionado."
+              : "A structured technical review with direct section navigation and a transparent record of inspected source."}
+          </p>
         </div>
-        <div className="flex items-center gap-2 justify-end">
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <span className="inline-flex items-center gap-2 rounded-lg border border-accent/20 bg-accent/5 px-3 py-2 text-xs text-accent">
+            <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+            {fallback
+              ? (isPt ? "Resumo de metadados" : "Metadata fallback")
+              : hasAnalysisScope
+                ? (isPt ? "Revisão amostral" : "Sampled review")
+                : (isPt ? "Escopo não registado" : "Scope not recorded")}
+          </span>
+          {duration > 0 && (
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-text-muted tabular-nums">
+              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.7} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              {(duration / 1000).toFixed(1)}s
+            </span>
+          )}
           <CopyButton text={analysis} />
           <ExportButton text={analysis} repoName={repoName} />
         </div>
-      </div>
+      </header>
 
-      {/* Responsive grid: PONTOS_FORTES + PONTOS_FRACOS side-by-side on desktop */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        {sections.map((section, index) => {
-          const meta = getSectionMeta(section.key, t) || {
-            label: section.key.replace(/_/g, " "),
-            icon: (
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            ),
-            gradient: "from-white/10 to-white/5",
-            border: "border-white/10",
-            iconBg: "bg-white/10 text-text-muted",
-          };
-
-          // Strengths & Weaknesses are paired side-by-side on desktop, all others span full width
-          const isPaired = section.key === "PONTOS_FORTES" || section.key === "PONTOS_FRACOS";
-
-          return (
-            <div
-              key={index}
-              className={`animate-fade-in rounded-[1.6rem] border ${meta.border} bg-gradient-to-br ${meta.gradient} panel-metal backdrop-blur-sm p-6 transition-all duration-300 hover:shadow-[0_28px_65px_-38px_rgba(0,0,0,0.95)] hover:border-white/15 hover:-translate-y-1 ${isPaired ? "" : "md:col-span-2"}`}
-              style={{ animationDelay: `${index * 100}ms` }}
-            >
-              <div className="flex items-center gap-3 mb-5">
-                <div className={`w-10 h-10 rounded-xl ${meta.iconBg} flex items-center justify-center shrink-0 ring-1 ring-white/8`}>
-                  {meta.icon}
-                </div>
-                <div>
-                  <p className="text-[10px] uppercase tracking-[0.28em] text-text-muted/65 mb-1">{section.key.replace(/_/g, " ")}</p>
-                  <h3 className="text-lg font-semibold text-text">{meta.label}</h3>
-                </div>
-              </div>
-              {renderContent(section.content)}
+      <div className="grid grid-cols-1 lg:grid-cols-[220px_minmax(0,1fr)] gap-4 lg:gap-5 items-start">
+        <aside className="lg:sticky lg:top-24 space-y-3 min-w-0">
+          <nav aria-label={isPt ? "Índice do relatório" : "Report index"} className="panel-metal rounded-2xl p-3">
+            <div className="px-2 pb-2.5 flex items-center justify-between">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-text-muted">
+                {isPt ? "ÍNDICE" : "REPORT INDEX"}
+              </p>
+              <span className="font-mono text-[10px] text-text-muted/60">{String(sections.length).padStart(2, "0")}</span>
             </div>
-          );
-        })}
+            <div className="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0">
+              {sections.map((section, index) => {
+                const meta = getSectionMeta(section.key, t);
+                const label = meta?.label || section.key.replace(/_/g, " ");
+                const sectionId = "report-" + section.key.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+                return (
+                  <a
+                    key={sectionId}
+                    href={"#" + sectionId}
+                    className="group inline-flex shrink-0 lg:w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-text-muted hover:text-text hover:bg-white/[0.05] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent transition-colors"
+                  >
+                    <span className="font-mono text-[10px] text-text-muted/45 group-hover:text-accent tabular-nums">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <span className="whitespace-nowrap lg:whitespace-normal">{label}</span>
+                  </a>
+                );
+              })}
+            </div>
+          </nav>
+
+          <section className="rounded-2xl border border-white/10 bg-white/[0.025] p-4">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-text-muted">
+                {isPt ? "JANELA DE EVIDÊNCIAS" : "EVIDENCE WINDOW"}
+              </p>
+              <span className="font-mono text-xs text-accent tabular-nums">{hasAnalysisScope ? filesRead.length : "—"}</span>
+            </div>
+            <p className="mt-2 text-xs leading-relaxed text-text-muted">
+              {fallback
+                ? (isPt
+                  ? "A geração por IA não foi concluída. A lista mostra ficheiros recuperados, não uma revisão concluída."
+                  : "AI generation did not complete. The list shows retrieved files, not a completed review.")
+                : hasAnalysisScope
+                  ? (isPt
+                    ? "A análise usa uma amostra limitada do código, não o repositório inteiro."
+                    : "The review uses a bounded sample of source code, not the entire repository.")
+                  : (isPt
+                    ? "Este resultado em cache não contém o manifesto de ficheiros. Executa uma nova análise para registar as evidências."
+                    : "This cached result has no file manifest. Run a fresh analysis to record its evidence scope.")}
+            </p>
+            {hasAnalysisScope && filesRead.length > 0 && (
+              <details className="mt-3 border-t border-white/[0.08] pt-3 group">
+                <summary className="cursor-pointer list-none flex items-center justify-between gap-2 text-xs font-medium text-text hover:text-accent">
+                  <span>{isPt ? "Ficheiros inspecionados" : "Inspected files"}</span>
+                  <span className="text-text-muted/60 group-open:rotate-180 transition-transform" aria-hidden="true">⌄</span>
+                </summary>
+                <ul className="mt-2 space-y-1.5">
+                  {filesRead.map((path) => (
+                    <li key={path} className="flex items-start gap-2 text-[10px] font-mono leading-relaxed text-text-muted break-all">
+                      <span className="mt-1 h-1 w-1 rounded-full bg-accent/70 shrink-0" />
+                      <span>{path}{truncatedFiles.includes(path) ? (isPt ? " · truncado" : " · truncated") : ""}</span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            {hasAnalysisScope && analysisScope?.treeTruncated && (
+              <p className="mt-3 text-[10px] text-warning">
+                {isPt ? "A árvore do repositório também foi limitada." : "The repository tree was also truncated."}
+              </p>
+            )}
+          </section>
+        </aside>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 min-w-0">
+          {sections.map((section, index) => {
+            const meta = getSectionMeta(section.key, t) || {
+              label: section.key.replace(/_/g, " "),
+              icon: (
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              ),
+              gradient: "from-white/[0.04] to-transparent",
+              border: "border-white/10",
+              iconBg: "bg-white/[0.06] text-text-muted",
+            };
+            const isPaired = section.key === "PONTOS_FORTES" || section.key === "PONTOS_FRACOS";
+            const sectionId = "report-" + section.key.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+
+            return (
+              <section
+                id={sectionId}
+                key={sectionId}
+                className={"scroll-mt-28 min-w-0 rounded-2xl border " + meta.border + " bg-gradient-to-br " + meta.gradient + " panel-metal p-4 sm:p-5 " + (isPaired ? "" : "md:col-span-2")}
+              >
+                <header className="flex items-start gap-3 pb-4 mb-4 border-b border-white/[0.07]">
+                  <div className={"w-9 h-9 rounded-xl " + meta.iconBg + " flex items-center justify-center shrink-0"}>
+                    {meta.icon}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-mono text-[10px] tracking-[0.16em] text-text-muted/55 tabular-nums">
+                      {String(index + 1).padStart(2, "0")} / {String(sections.length).padStart(2, "0")}
+                    </p>
+                    <h3 className="mt-1 text-base sm:text-lg font-semibold tracking-tight text-text">
+                      {meta.label}
+                    </h3>
+                  </div>
+                </header>
+                <div className="min-w-0">{renderContent(section.content)}</div>
+              </section>
+            );
+          })}
+        </div>
       </div>
     </div>
   );
