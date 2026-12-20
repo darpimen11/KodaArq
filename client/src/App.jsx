@@ -707,30 +707,6 @@ function AppMain() {
         )}
 
         {/* Results */}
-        {analysis && !loading && analysisScope?.filesRead?.length > 0 && (
-          <section
-            className="max-w-3xl md:max-w-5xl mx-auto mb-4 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3"
-            aria-label={lang === "pt" ? "Escopo da análise" : "Analysis scope"}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-semibold text-text-secondary">
-                {lang === "pt"
-                  ? "Código inspecionado · " + analysisScope.filesRead.length + " ficheiro(s)"
-                  : "Source inspected · " + analysisScope.filesRead.length + " file(s)"}
-              </p>
-              <p className="text-[11px] text-text-muted">
-                {lang === "pt" ? "Revisão amostral, não auditoria completa" : "Sampled review, not a full audit"}
-              </p>
-            </div>
-            <ul className="mt-2 flex flex-wrap gap-2">
-              {analysisScope.filesRead.map((path) => (
-                <li key={path} className="rounded-md border border-white/10 bg-black/10 px-2 py-1 font-mono text-[11px] text-text-secondary">
-                  {path}{analysisScope.truncatedFiles?.includes(path) ? " · truncated" : ""}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
         {analysis && !loading && (
           <div className="max-w-3xl md:max-w-5xl mx-auto flex justify-end mb-2">
             <Suspense fallback={null}>
@@ -739,7 +715,7 @@ function AppMain() {
           </div>
         )}
         <Suspense fallback={<div className="max-w-3xl mx-auto space-y-4"><div className="skeleton h-48 rounded-2xl" /><div className="skeleton h-48 rounded-2xl" /></div>}>
-          <AnalysisResult analysis={analysis} loading={loading} duration={duration} repoName={repoName} />
+          <AnalysisResult analysis={analysis} analysisScope={analysisScope} loading={loading} duration={duration} repoName={repoName} />
         </Suspense>
 
         {/* Copilot CLI Showcase — temporary until 2026-02-16 15:00 BRT */}
