@@ -404,7 +404,8 @@ export default function AnalysisResult({ analysis, analysisScope, loading, durat
   if (!analysis) return null;
 
   const sections = parseSections(analysis);
-  const filesRead = Array.isArray(analysisScope?.filesRead) ? analysisScope.filesRead : [];
+  const hasAnalysisScope = Boolean(analysisScope && Array.isArray(analysisScope.filesRead));
+  const filesRead = hasAnalysisScope ? analysisScope.filesRead : [];
   const truncatedFiles = Array.isArray(analysisScope?.truncatedFiles) ? analysisScope.truncatedFiles : [];
   const isPt = lang === "pt";
 
@@ -428,7 +429,9 @@ export default function AnalysisResult({ analysis, analysisScope, loading, durat
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <span className="inline-flex items-center gap-2 rounded-lg border border-accent/20 bg-accent/5 px-3 py-2 text-xs text-accent">
             <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-            {isPt ? "Revisão amostral" : "Sampled review"}
+            {hasAnalysisScope
+              ? (isPt ? "Revisão amostral" : "Sampled review")
+              : (isPt ? "Escopo não registado" : "Scope not recorded")}
           </span>
           {duration > 0 && (
             <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-text-muted tabular-nums">
@@ -478,14 +481,18 @@ export default function AnalysisResult({ analysis, analysisScope, loading, durat
               <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-text-muted">
                 {isPt ? "JANELA DE EVIDÊNCIAS" : "EVIDENCE WINDOW"}
               </p>
-              <span className="font-mono text-xs text-accent tabular-nums">{filesRead.length}</span>
+              <span className="font-mono text-xs text-accent tabular-nums">{hasAnalysisScope ? filesRead.length : "—"}</span>
             </div>
             <p className="mt-2 text-xs leading-relaxed text-text-muted">
-              {isPt
-                ? "A análise usa uma amostra limitada do código, não o repositório inteiro."
-                : "The review uses a bounded sample of source code, not the entire repository."}
+              {hasAnalysisScope
+                ? (isPt
+                  ? "A análise usa uma amostra limitada do código, não o repositório inteiro."
+                  : "The review uses a bounded sample of source code, not the entire repository.")
+                : (isPt
+                  ? "Este resultado em cache não contém o manifesto de ficheiros. Executa uma nova análise para registar as evidências."
+                  : "This cached result has no file manifest. Run a fresh analysis to record its evidence scope.")}
             </p>
-            {filesRead.length > 0 && (
+            {hasAnalysisScope && filesRead.length > 0 && (
               <details className="mt-3 border-t border-white/[0.08] pt-3 group">
                 <summary className="cursor-pointer list-none flex items-center justify-between gap-2 text-xs font-medium text-text hover:text-accent">
                   <span>{isPt ? "Ficheiros inspecionados" : "Inspected files"}</span>
@@ -501,7 +508,7 @@ export default function AnalysisResult({ analysis, analysisScope, loading, durat
                 </ul>
               </details>
             )}
-            {analysisScope?.treeTruncated && (
+            {hasAnalysisScope && analysisScope?.treeTruncated && (
               <p className="mt-3 text-[10px] text-warning">
                 {isPt ? "A árvore do repositório também foi limitada." : "The repository tree was also truncated."}
               </p>
