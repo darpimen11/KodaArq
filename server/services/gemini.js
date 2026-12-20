@@ -391,92 +391,106 @@ export class GeminiService {
         throw lastError || new Error("No Gemini model available");
     }
 
-    buildFallbackAnalysis(repoData, languages, readmeContent, reason, lang = "en") {
+    buildFallbackAnalysis(repoData, languages, readmeContent, _reason, lang = "en", analysisScope = {}) {
         const languageEntries = Object.entries(languages || {});
         const totalBytes = languageEntries.reduce((sum, [, bytes]) => sum + Number(bytes || 0), 0);
         const languageSummary = languageEntries.length
             ? languageEntries
-                  .sort((a, b) => b[1] - a[1])
-                  .slice(0, 5)
-                  .map(([name, bytes]) => {
-                      const pct = totalBytes ? ((Number(bytes) / totalBytes) * 100).toFixed(1) : "0.0";
-                      return `${name} (${pct}%)`;
-                  })
-                  .join(", ")
-            : lang === "pt" ? "Não identificado" : "Not identified";
-
-        const readmePreview = String(readmeContent || "").slice(0, 1400);
-        const topics =
-            Array.isArray(repoData?.topics) && repoData.topics.length
-                ? repoData.topics.join(", ")
-                : lang === "pt" ? "Sem tópicos definidos" : "No topics defined";
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 5)
+                .map(([name, bytes]) => name + " (" +
+                    (totalBytes ? ((Number(bytes) / totalBytes) * 100).toFixed(1) : "0.0") + "%)")
+                .join(", ")
+            : (lang === "pt" ? "Não identificadas" : "Not identified");
+        const topics = Array.isArray(repoData?.topics) && repoData.topics.length
+            ? repoData.topics.join(", ")
+            : (lang === "pt" ? "Sem tópicos definidos" : "No topics defined");
+        const files = Array.isArray(analysisScope.filesRead) ? analysisScope.filesRead : [];
+        const fileList = files.length
+            ? files.map((path) => "- " + path).join("\n")
+            : (lang === "pt" ? "- Nenhum ficheiro de código foi confirmado." : "- No source files were confirmed.");
+        const readmeAvailable = Boolean(String(readmeContent || "").trim());
 
         if (lang === "pt") {
-            return `
-## RESUMO_ARQUITETURAL
-Projeto "${repoData?.name || "repositório"}" com estrutura típica inferida a partir de metadados do GitHub. A arquitetura detalhada não pôde ser avaliada pelo modelo de IA devido a: ${reason}.
-
-## STACK
-Linguagens principais detectadas: ${languageSummary}.
-Tópicos do repositório: ${topics}.
-
-## PONTOS_FORTES
-- Metadados básicos do repositório disponíveis para análise
-- README presente, facilitando onboarding de novos contribuidores
-- Organização suficiente para análise inicial do projeto
-
-## PONTOS_FRACOS
-- Análise profunda limitada sem geração IA disponível
-- Dependências e padrões internos podem exigir leitura manual de código
-- Informações detalhadas de arquitetura não disponíveis no momento
-
-## SUGESTOES_MELHORIA
-- Adicionar seção de arquitetura detalhada no README
-- Incluir guia de setup rápido e troubleshooting
-- Padronizar scripts de desenvolvimento e testes
-- Documentar decisões arquiteturais importantes (ADRs)
-
-## TAREFAS_INICIANTES
-- Melhorar documentação de instalação com exemplos práticos
-- Criar issues de "good first issue" para novos contribuidores
-- Cobrir partes críticas com testes básicos
-- Adicionar badges de CI/CD e cobertura de testes ao README
-
-> **Nota:** Análise gerada em modo fallback (${reason}).
-`.trim();
+            return [
+                "## RESUMO_ARQUITETURAL",
+                "A geração por IA está temporariamente indisponível. O RepoLens conseguiu consultar metadados do repositório, mas não produziu uma revisão técnica do código. Não é possível afirmar como os módulos se relacionam, qual é a arquitetura interna ou se funcionalidades documentadas estão implementadas.",
+                "",
+                "Este resultado é apenas um resumo de disponibilidade e metadados, não uma análise arquitetural. Os ficheiros recuperados nesta tentativa foram:",
+                fileList,
+                "",
+                "## STACK",
+                "- Linguagens reportadas pelo GitHub: " + languageSummary,
+                "- Tópicos declarados no GitHub: " + topics,
+                "- README recuperado: " + (readmeAvailable ? "sim" : "não"),
+                "- Dependências e frameworks: não confirmados nesta resposta de fallback",
+                "",
+                "## PONTOS_FORTES",
+                "- O GitHub disponibilizou metadados básicos do repositório.",
+                "- As linguagens reportadas permitem identificar a composição por bytes, não a arquitetura.",
+                "- Os tópicos do repositório estão disponíveis: " + topics + ".",
+                "- O escopo de ficheiros recuperados é apresentado acima para transparência.",
+                "",
+                "## PONTOS_FRACOS",
+                "- A geração de IA não ficou disponível; não há conclusões de qualidade de código.",
+                "- Dependências, fluxos, segurança e padrões internos não foram avaliados nesta resposta.",
+                "- O README, quando disponível, não comprova que as funcionalidades descritas estejam implementadas.",
+                "- Não é possível classificar riscos ou maturidade técnica com os dados atuais.",
+                "",
+                "## SUGESTOES_MELHORIA",
+                "- Tentar novamente quando o provedor de IA estiver disponível.",
+                "- Executar os testes e verificações estáticas do projeto antes de tirar conclusões.",
+                "- Consultar manualmente os ficheiros listados e validar os fluxos principais.",
+                "- Não tratar este fallback como aprovação ou auditoria do repositório.",
+                "",
+                "## TAREFAS_INICIANTES",
+                "- Verificar se os scripts de instalação e execução documentados funcionam.",
+                "- Confirmar que o projeto possui testes automatizados executáveis.",
+                "- Rever as dependências declaradas e remover pacotes sem utilização.",
+                "- Documentar a arquitetura com base no código realmente existente.",
+                "",
+                "> Resultado limitado: a análise por IA não foi concluída. Nenhuma avaliação de qualidade do código foi emitida."
+            ].join("\n");
         }
 
-        return `
-## RESUMO_ARQUITETURAL
-Project "${repoData?.name || "repository"}" with typical structure inferred from GitHub metadata. Detailed architecture could not be evaluated by the AI model due to: ${reason}.
-
-## STACK
-Main detected languages: ${languageSummary}.
-Repository topics: ${topics}.
-
-## PONTOS_FORTES
-- Basic repository metadata available for analysis
-- README present, facilitating onboarding of new contributors
-- Sufficient organization for initial project analysis
-
-## PONTOS_FRACOS
-- Deep analysis limited without available AI generation
-- Dependencies and internal patterns may require manual code reading
-- Detailed architecture information not available at this time
-
-## SUGESTOES_MELHORIA
-- Add detailed architecture section in README
-- Include quick setup and troubleshooting guide
-- Standardize development and testing scripts
-- Document important architectural decisions (ADRs)
-
-## TAREFAS_INICIANTES
-- Improve installation documentation with practical examples
-- Create "good first issue" issues for new contributors
-- Cover critical parts with basic tests
-- Add CI/CD badges and test coverage to README
-
-> **Note:** Analysis generated in fallback mode (${reason}).
-`.trim();
+        return [
+            "## RESUMO_ARQUITETURAL",
+            "AI generation is temporarily unavailable. RepoLens retrieved repository metadata but did not produce a technical code review. The internal architecture, module relationships, and implementation of documented features cannot be established from this fallback response.",
+            "",
+            "This is a metadata and availability summary, not an architectural analysis. Files retrieved during this attempt:",
+            fileList,
+            "",
+            "## STACK",
+            "- Languages reported by GitHub: " + languageSummary,
+            "- GitHub topics: " + topics,
+            "- README retrieved: " + (readmeAvailable ? "yes" : "no"),
+            "- Dependencies and frameworks: not confirmed in this fallback response",
+            "",
+            "## PONTOS_FORTES",
+            "- GitHub made basic repository metadata available.",
+            "- Reported language bytes provide a language breakdown, not architecture evidence.",
+            "- Repository topics are available: " + topics + ".",
+            "- The retrieved file scope is listed above for transparency.",
+            "",
+            "## PONTOS_FRACOS",
+            "- AI generation was unavailable; no code-quality conclusions are provided.",
+            "- Dependencies, data flows, security, and internal patterns were not assessed in this response.",
+            "- A README, when available, does not prove that documented features are implemented.",
+            "- Technical risk and maturity cannot be rated from the available metadata.",
+            "",
+            "## SUGESTOES_MELHORIA",
+            "- Retry when the AI provider is available.",
+            "- Run the project's tests and static checks before drawing conclusions.",
+            "- Manually inspect the listed files and verify the main user flows.",
+            "- Do not treat this fallback as repository approval or a completed audit.",
+            "",
+            "## TAREFAS_INICIANTES",
+            "- Verify that documented installation and run scripts work.",
+            "- Confirm that the project has executable automated tests.",
+            "- Review declared dependencies and remove unused packages.",
+            "- Document architecture based on the actual implementation.",
+            "",
+            "> Limited result: AI analysis did not complete. No code-quality assessment was produced."
+        ].join("\n");
     }
 }
