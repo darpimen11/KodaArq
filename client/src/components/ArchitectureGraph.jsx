@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useI18n } from "../useI18n";
+import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
 
 /**
  * ArchitectureGraph — Interactive SVG node graph that visualizes the project's
@@ -8,42 +9,43 @@ import { useI18n } from "../useI18n";
  * Zero dependencies, pure SVG.
  */
 
+// KodaArq palette tokens (kept in sync with index.css)
 const FOLDER_COLORS = {
-  src: "#6366f1",
-  lib: "#6366f1",
-  app: "#6366f1",
-  components: "#818cf8",
-  pages: "#818cf8",
-  views: "#818cf8",
-  routes: "#818cf8",
-  api: "#22d3ee",
-  server: "#22d3ee",
-  backend: "#22d3ee",
-  services: "#22d3ee",
-  controllers: "#22d3ee",
-  middleware: "#22d3ee",
-  config: "#fbbf24",
-  utils: "#fbbf24",
-  helpers: "#fbbf24",
-  hooks: "#a78bfa",
-  store: "#a78bfa",
-  state: "#a78bfa",
-  context: "#a78bfa",
-  tests: "#34d399",
-  test: "#34d399",
-  __tests__: "#34d399",
-  spec: "#34d399",
-  styles: "#f472b6",
-  css: "#f472b6",
-  assets: "#f472b6",
-  public: "#f472b6",
-  static: "#f472b6",
-  docs: "#fb923c",
-  scripts: "#fb923c",
+  src: "#efb27f",
+  lib: "#efb27f",
+  app: "#efb27f",
+  components: "#efb27f",
+  pages: "#efb27f",
+  views: "#efb27f",
+  routes: "#efb27f",
+  api: "#66d6c4",
+  server: "#66d6c4",
+  backend: "#66d6c4",
+  services: "#66d6c4",
+  controllers: "#66d6c4",
+  middleware: "#66d6c4",
+  config: "#ffbf5f",
+  utils: "#ffbf5f",
+  helpers: "#ffbf5f",
+  hooks: "#e8a7c4",
+  store: "#e8a7c4",
+  state: "#e8a7c4",
+  context: "#e8a7c4",
+  tests: "#7edb95",
+  test: "#7edb95",
+  __tests__: "#7edb95",
+  spec: "#7edb95",
+  styles: "#e8a7c4",
+  css: "#e8a7c4",
+  assets: "#e8a7c4",
+  public: "#e8a7c4",
+  static: "#e8a7c4",
+  docs: "#ffbf5f",
+  scripts: "#ffbf5f",
   build: "#64748b",
   dist: "#64748b",
   node_modules: "#64748b",
-  ".github": "#94a3b8",
+  ".github": "#98a5b3",
 };
 
 const FILE_ICONS = {
@@ -99,7 +101,7 @@ function buildTree(paths) {
 
 function getNodeColor(name) {
   const lower = name.toLowerCase();
-  return FOLDER_COLORS[lower] || "#6366f1";
+  return FOLDER_COLORS[lower] || "#efb27f";
 }
 
 function getFileExt(name) {
@@ -155,7 +157,7 @@ function flattenTree(node, maxNodes = 30) {
           name: file,
           type: "file",
           depth,
-          color: "#94a3b8",
+          color: "#98a5b3",
           size: 18,
           ext: getFileExt(file),
         });
@@ -172,7 +174,7 @@ function flattenTree(node, maxNodes = 30) {
     name: "root",
     type: "root",
     depth: 0,
-    color: "#6366f1",
+    color: "#efb27f",
     size: 36,
   });
 
@@ -295,9 +297,10 @@ function computeLayout(nodes, edges, width, height, seed = 0) {
 
 export default function ArchitectureGraph({ repoUrl, visible }) {
   const { t } = useI18n();
+  const prefersReducedMotion = usePrefersReducedMotion();
   const [tree, setTree] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [animProgress, setAnimProgress] = useState(0);
+  const [animProgress, setAnimProgress] = useState(prefersReducedMotion ? 1 : 0);
   const [hoveredNode, setHoveredNode] = useState(null);
   const [collapsed, setCollapsed] = useState(false);
   const [collapseProgress, setCollapseProgress] = useState(1); // 1 = expanded, 0 = collapsed
@@ -312,14 +315,17 @@ export default function ArchitectureGraph({ repoUrl, visible }) {
     queueMicrotask(() => setLoading(true));
 
     const match = repoUrl.match(/github\.com\/([^/]+)\/([^/]+)/);
-    if (!match) return;
+    if (!match) {
+      queueMicrotask(() => setLoading(false));
+      return;
+    }
     const [, owner, repo] = match;
     const base = `https://api.github.com/repos/${owner}/${repo.replace(/\.git$/, "")}`;
 
     // Try recursive tree first; fall back to top-level only for huge repos
     fetch(`${base}/git/trees/HEAD?recursive=1`)
       .then((r) => {
-        if (!r.ok) return Promise.reject("API error");
+        if (!r.ok) return Promise.reject(new Error("API error"));
         return r.json().catch(() => null); // JSON parse can fail on truncated response
       })
       .then((data) => {
@@ -338,7 +344,7 @@ export default function ArchitectureGraph({ repoUrl, visible }) {
         }
         // Fallback: non-recursive (top-level only) for huge repos
         return fetch(`${base}/git/trees/HEAD`)
-          .then((r) => r.ok ? r.json() : Promise.reject("API error"))
+          .then((r) => r.ok ? r.json() : Promise.reject(new Error("API error")))
           .then((fallback) => {
             if (fallback?.tree) {
               // For non-recursive, folders come as type "tree" — add a dummy child so buildTree creates them as folders
@@ -351,7 +357,6 @@ export default function ArchitectureGraph({ repoUrl, visible }) {
                 setCollapseProgress(1);
                 setLayoutSeed(0);
                 setTree(paths);
-                return;
               }
             }
           });
@@ -360,59 +365,76 @@ export default function ArchitectureGraph({ repoUrl, visible }) {
       .finally(() => setLoading(false));
   }, [repoUrl, visible]);
 
-  // Animation
+  // Animation (skipped when reduced motion is requested)
   useEffect(() => {
-    if (!tree) return;
+    if (!tree || prefersReducedMotion) return undefined;
+
     let frame;
     let start = null;
     const duration = 1500;
     const animate = (ts) => {
       if (!start) start = ts;
-      const progress = Math.min((ts - start) / duration, 1);
-      const eased = 1 - Math.pow(1 - progress, 3);
+      const p = Math.min((ts - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - p, 3);
       setAnimProgress(eased);
-      if (progress < 1) frame = requestAnimationFrame(animate);
+      if (p < 1) frame = requestAnimationFrame(animate);
     };
     frame = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(frame);
-  }, [tree]);
+  }, [tree, prefersReducedMotion]);
 
-  // Collapse/expand animation
+  // Collapse/expand animation (skipped when reduced motion is requested)
   useEffect(() => {
-    if (!tree) return;
+    if (!tree || prefersReducedMotion) return undefined;
+
     let frame;
+    let timeoutId;
     let start = null;
     // Fast collapse (300ms), slow expand (800ms)
     const duration = collapsed ? 300 : 800;
     const targetVal = collapsed ? 0 : 1;
     const startVal = collapsed ? 1 : 0;
-    
+
     const animate = (ts) => {
       if (!start) start = ts;
-      const progress = Math.min((ts - start) / duration, 1);
+      const p = Math.min((ts - start) / duration, 1);
       // Ease in-out for smooth breathe effect
-      const eased = progress < 0.5
-        ? 2 * progress * progress
-        : 1 - Math.pow(-2 * progress + 2, 2) / 2;
+      const eased = p < 0.5
+        ? 2 * p * p
+        : 1 - Math.pow(-2 * p + 2, 2) / 2;
       setCollapseProgress(startVal + (targetVal - startVal) * eased);
-      if (progress < 1) frame = requestAnimationFrame(animate);
+      if (p < 1) frame = requestAnimationFrame(animate);
       else if (collapsed) {
         // After collapsing, auto re-expand with new layout
-        setTimeout(() => {
+        timeoutId = setTimeout(() => {
           setLayoutSeed((s) => s + 1);
           setCollapsed(false);
         }, 300);
       }
     };
     frame = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(frame);
-  }, [collapsed, tree]);
+    return () => {
+      cancelAnimationFrame(frame);
+      if (timeoutId) clearTimeout(timeoutId);
+    };
+  }, [collapsed, tree, prefersReducedMotion]);
 
   const handleCenterClick = () => {
+    if (prefersReducedMotion) {
+      if (!collapsed) setLayoutSeed((s) => s + 1);
+      return;
+    }
     if (!collapsed) {
       setCollapsed(true);
     }
   };
+
+  const handleReorganize = () => {
+    setLayoutSeed((s) => s + 1);
+  };
+
+  const animValue = prefersReducedMotion ? 1 : animProgress;
+  const collapseValue = prefersReducedMotion ? 1 : collapseProgress;
 
   const WIDTH = 520;
   const HEIGHT = 420;
@@ -431,8 +453,8 @@ export default function ArchitectureGraph({ repoUrl, visible }) {
     return (
       <div className="animate-fade-in max-w-3xl mx-auto mb-8">
         <div className="rounded-2xl border border-white/10 bg-surface-card/80 p-8 flex items-center justify-center">
-          <div className="flex items-center gap-3 text-text-muted text-sm">
-            <div className="w-5 h-5 border-2 border-primary/30 border-t-primary-light rounded-full animate-spin" />
+          <div className="flex items-center gap-3 text-text-muted text-sm" role="status" aria-label={t("arch.loading")}>
+            <div className="w-5 h-5 border-2 border-primary/30 border-t-primary-light rounded-full animate-spin" aria-hidden="true" />
             {t("arch.loading")}
           </div>
         </div>
@@ -452,7 +474,7 @@ export default function ArchitectureGraph({ repoUrl, visible }) {
         <div className="p-5 pb-0 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-primary/15 flex items-center justify-center">
-              <svg className="w-4.5 h-4.5 text-primary-light" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-4.5 h-4.5 text-primary-light" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" />
               </svg>
             </div>
@@ -468,6 +490,17 @@ export default function ArchitectureGraph({ repoUrl, visible }) {
             <span className="px-2 py-0.5 rounded-full text-[10px] bg-accent/10 text-accent border border-accent/20">
               {totalFiles} {t("arch.files")}
             </span>
+            <button
+              type="button"
+              onClick={handleReorganize}
+              title={t("arch.clickToReorg")}
+              aria-label={t("arch.reorganize")}
+              className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg text-[10px] font-semibold bg-white/[0.04] border border-white/[0.08] text-text-muted hover:text-text hover:border-primary/30 transition-all cursor-pointer"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+            </button>
           </div>
         </div>
 
@@ -477,6 +510,8 @@ export default function ArchitectureGraph({ repoUrl, visible }) {
             viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
             className="w-full max-w-[520px]"
             style={{ height: "auto", maxHeight: 420 }}
+            role="img"
+            aria-label={`${t("arch.chartAria")}: ${totalFolders} ${t("arch.modules")}, ${totalFiles} ${t("arch.files")}`}
           >
             <defs>
               <filter id="glow">
@@ -487,7 +522,7 @@ export default function ArchitectureGraph({ repoUrl, visible }) {
                 </feMerge>
               </filter>
               <radialGradient id="centerGlow" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="rgba(99,102,241,0.15)" />
+                <stop offset="0%" stopColor="rgba(239,178,127,0.15)" />
                 <stop offset="100%" stopColor="transparent" />
               </radialGradient>
             </defs>
@@ -502,7 +537,7 @@ export default function ArchitectureGraph({ repoUrl, visible }) {
               if (!from || !to) return null;
 
               const isHovered = hoveredNode === edge.from || hoveredNode === edge.to;
-              const cp = collapseProgress * animProgress;
+              const cp = collapseValue * animValue;
               const x1 = WIDTH / 2 + (from.x - WIDTH / 2) * cp;
               const y1 = HEIGHT / 2 + (from.y - HEIGHT / 2) * cp;
               const x2 = WIDTH / 2 + (to.x - WIDTH / 2) * cp;
@@ -517,7 +552,7 @@ export default function ArchitectureGraph({ repoUrl, visible }) {
                   key={i}
                   d={`M ${x1} ${y1} Q ${mx} ${my} ${x2} ${y2}`}
                   fill="none"
-                  stroke={isHovered ? "rgba(129,140,248,0.6)" : "rgba(255,255,255,0.08)"}
+                  stroke={isHovered ? "rgba(239,178,127,0.6)" : "rgba(255,255,255,0.08)"}
                   strokeWidth={isHovered ? 2 : 1}
                   className="transition-all duration-300"
                   style={{ opacity: cp }}
@@ -533,7 +568,7 @@ export default function ArchitectureGraph({ repoUrl, visible }) {
               const isHovered = hoveredNode === node.id;
               const isRoot = node.type === "root";
               const isFile = node.type === "file";
-              const cp = collapseProgress * animProgress;
+              const cp = collapseValue * animValue;
               const x = WIDTH / 2 + (pos.x - WIDTH / 2) * cp;
               const y = HEIGHT / 2 + (pos.y - HEIGHT / 2) * cp;
               const r = (node.size / 2) * (isHovered ? 1.2 : 1);
@@ -541,14 +576,25 @@ export default function ArchitectureGraph({ repoUrl, visible }) {
               return (
                 <g
                   key={node.id}
-                  className={`cursor-pointer transition-all duration-200 ${isRoot ? "cursor-pointer" : ""}`}
+                  className={`transition-all duration-200 ${isRoot ? "cursor-pointer" : ""}`}
                   onMouseEnter={() => setHoveredNode(node.id)}
                   onMouseLeave={() => setHoveredNode(null)}
                   onClick={isRoot ? handleCenterClick : undefined}
+                  tabIndex={isRoot ? 0 : undefined}
+                  role={isRoot ? "button" : undefined}
+                  aria-label={isRoot ? t("arch.reorganize") : undefined}
+                  onKeyDown={isRoot ? (e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      handleReorganize();
+                    }
+                  } : undefined}
+                  onFocus={isRoot ? () => setHoveredNode(node.id) : undefined}
+                  onBlur={isRoot ? () => setHoveredNode(null) : undefined}
                   style={{ opacity: isRoot ? 1 : Math.max(0.1, cp) }}
                 >
                   {/* Pulse ring for root on hover to indicate clickable */}
-                  {isRoot && isHovered && (
+                  {isRoot && isHovered && !prefersReducedMotion && (
                     <>
                       <circle
                         cx={x} cy={y} r={r + 14}
@@ -571,6 +617,15 @@ export default function ArchitectureGraph({ repoUrl, visible }) {
                         />
                       </circle>
                     </>
+                  )}
+                  {isRoot && isHovered && prefersReducedMotion && (
+                    <circle
+                      cx={x} cy={y} r={r + 8}
+                      fill="none"
+                      stroke={node.color}
+                      strokeWidth={1}
+                      opacity={0.4}
+                    />
                   )}
 
                   {/* Glow ring for hovered */}
@@ -600,7 +655,7 @@ export default function ArchitectureGraph({ repoUrl, visible }) {
                     textAnchor="middle"
                     dominantBaseline="middle"
                     className="pointer-events-none select-none"
-                    fill={isRoot ? "#fff" : isHovered ? "#f1f5f9" : "#cbd5e1"}
+                    fill={isRoot ? "#090c11" : isHovered ? "#f2eadf" : "#cbd5e1"}
                     fontSize={isRoot ? 10 : isFile ? 7 : 9}
                     fontWeight={isRoot || isHovered ? "bold" : "normal"}
                     fontFamily="system-ui, sans-serif"
@@ -614,7 +669,7 @@ export default function ArchitectureGraph({ repoUrl, visible }) {
                       x={x}
                       y={y + 8}
                       textAnchor="middle"
-                      fill="#64748b"
+                      fill="#98a5b3"
                       fontSize={7}
                       fontFamily="system-ui, sans-serif"
                       className="pointer-events-none"
@@ -629,20 +684,20 @@ export default function ArchitectureGraph({ repoUrl, visible }) {
                       <text
                         x={x} y={y + r + 14}
                         textAnchor="middle"
-                        fill="#94a3b8"
+                        fill="#98a5b3"
                         fontSize={9}
                         fontWeight="bold"
                         fontFamily="system-ui, sans-serif"
                         className="pointer-events-none uppercase"
                         letterSpacing="0.1em"
                       >
-                        root
+                        {t("arch.root")}
                       </text>
                       <text
                         x={x} y={y + r + 26}
                         textAnchor="middle"
-                        fill="#475569"
-                        fontSize={7}
+                        fill="#98a5b3"
+                        fontSize={8}
                         fontFamily="system-ui, sans-serif"
                         className="pointer-events-none"
                       >
@@ -658,19 +713,19 @@ export default function ArchitectureGraph({ repoUrl, visible }) {
                         x={x - 50} y={y - r - 32}
                         width={100} height={22}
                         rx={6}
-                        fill="rgba(11,17,32,0.95)"
+                        fill="rgba(9,12,17,0.95)"
                         stroke={node.color}
                         strokeWidth={0.5}
                       />
                       <text
                         x={x} y={y - r - 18}
                         textAnchor="middle"
-                        fill="#f1f5f9"
+                        fill="#f2eadf"
                         fontSize={9}
                         fontWeight="600"
                         fontFamily="system-ui, sans-serif"
                       >
-                        /{node.name} — {node.fileCount} files
+                        /{node.name} — {node.fileCount} {t("arch.tooltipFiles")}
                       </text>
                     </g>
                   )}
@@ -682,12 +737,12 @@ export default function ArchitectureGraph({ repoUrl, visible }) {
 
         {/* Legend */}
         <div className="px-5 py-3 border-t border-white/5 flex flex-wrap gap-3 text-[10px] text-text-muted">
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-primary" /> {t("arch.legendFrontend")}</span>
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-accent" /> {t("arch.legendBackend")}</span>
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-accent-green" /> {t("arch.legendTests")}</span>
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-warning" /> {t("arch.legendConfig")}</span>
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: "#f472b6" }} /> {t("arch.legendAssets")}</span>
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: "#94a3b8" }} /> {t("arch.legendFiles")}</span>
+          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-primary-light" aria-hidden="true" /> {t("arch.legendFrontend")}</span>
+          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-accent" aria-hidden="true" /> {t("arch.legendBackend")}</span>
+          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-accent-green" aria-hidden="true" /> {t("arch.legendTests")}</span>
+          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-warning" aria-hidden="true" /> {t("arch.legendConfig")}</span>
+          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: "#e8a7c4" }} aria-hidden="true" /> {t("arch.legendAssets")}</span>
+          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: "#98a5b3" }} aria-hidden="true" /> {t("arch.legendFiles")}</span>
         </div>
       </div>
     </div>

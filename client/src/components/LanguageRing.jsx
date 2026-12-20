@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import { useI18n } from "../useI18n";
+import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
 
 // GitHub official language colors
 const LANG_COLORS = {
@@ -12,36 +14,47 @@ const LANG_COLORS = {
   CMake: "#DA3434", Vim: "#199f4b", Perl: "#0298c3",
 };
 
-const DEFAULT_COLOR = "#6366f1";
+const DEFAULT_COLOR = "#98a5b3";
+const OTHER_COLOR = "#64748b";
 
 function getColor(lang, index) {
+  if (lang === "Other") return OTHER_COLOR;
   if (LANG_COLORS[lang]) return LANG_COLORS[lang];
   const hue = (index * 67 + 200) % 360;
   return `hsl(${hue}, 65%, 55%)`;
 }
 
 export default function LanguageRing({ repoUrl }) {
+  const { t } = useI18n();
+  const prefersReducedMotion = usePrefersReducedMotion();
   const [languages, setLanguages] = useState(null);
   const [hovered, setHovered] = useState(null);
-  const [animProgress, setAnimProgress] = useState(0);
+  const [animProgress, setAnimProgress] = useState(prefersReducedMotion ? 1 : 0);
 
   useEffect(() => {
-    if (!repoUrl) return;
+    if (!repoUrl) return undefined;
     const match = repoUrl.match(/github\.com\/([^/]+)\/([^/]+)/);
-    if (!match) return;
+    if (!match) return undefined;
     const [, owner, repo] = match;
+    let cancelled = false;
 
     fetch(`https://api.github.com/repos/${owner}/${repo.replace(/\.git$/, "")}/languages`)
       .then((r) => r.ok ? r.json() : null)
       .then((data) => {
-        if (data && Object.keys(data).length > 0) setLanguages(data);
+        if (!cancelled && data && Object.keys(data).length > 0) setLanguages(data);
       })
       .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
   }, [repoUrl]);
 
-  // Animate the ring on mount
+  // Animate the ring on mount (skipped when reduced motion is requested)
   useEffect(() => {
-    if (!languages) return;
+    if (!languages) return undefined;
+    if (prefersReducedMotion) return undefined;
+
     let frame;
     let start = null;
     const duration = 1200;
@@ -56,9 +69,11 @@ export default function LanguageRing({ repoUrl }) {
     };
     frame = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(frame);
-  }, [languages]);
+  }, [languages, prefersReducedMotion]);
 
   if (!languages) return null;
+
+  const progress = prefersReducedMotion ? 1 : animProgress;
 
   const entries = Object.entries(languages).sort((a, b) => b[1] - a[1]);
   const total = entries.reduce((s, [, v]) => s + v, 0);
@@ -82,25 +97,29 @@ export default function LanguageRing({ repoUrl }) {
 
   const primaryLang = entries[0]?.[0] || "N/A";
   const primaryPct = ((entries[0]?.[1] || 0) / total * 100).toFixed(0);
+  const displayName = (lang) => (lang === "Other" ? t("stats.other") : lang);
+  const chartLabel = `${t("stats.langDnaAria")}: ${displayName(primaryLang)} ${primaryPct}% — ${arcs
+    .map((arc) => `${displayName(arc.lang)} ${(arc.pct * 100).toFixed(1)}%`)
+    .join(", ")}`;
 
   return (
     <div className="flex flex-col items-center gap-4">
       {/* Ring */}
       <div className="relative w-40 h-40">
-        <svg viewBox="0 0 160 160" className="w-full h-full -rotate-90">
+        <svg viewBox="0 0 160 160" className="w-full h-full -rotate-90" role="img" aria-label={chartLabel}>
           {/* Background ring */}
           <circle cx={cx} cy={cy} r={r} fill="none" stroke="rgba(255,255,255,0.05)" strokeWidth={strokeWidth} />
           {/* Language arcs */}
           {arcs.map((arc) => {
-            const dashLen = circumference * arc.pct * animProgress;
-            const dashOffset = -circumference * arc.offset * animProgress;
+            const dashLen = circumference * arc.pct * progress;
+            const dashOffset = -circumference * arc.offset * progress;
             const isHovered = hovered === arc.lang;
             return (
               <circle
                 key={arc.lang}
                 cx={cx} cy={cy} r={r}
                 fill="none"
-                stroke={arc.color}
+                stroke={arc.color || DEFAULT_COLOR}
                 strokeWidth={isHovered ? strokeWidth + 4 : strokeWidth}
                 strokeDasharray={`${dashLen} ${circumference - dashLen}`}
                 strokeDashoffset={dashOffset}
@@ -114,26 +133,26 @@ export default function LanguageRing({ repoUrl }) {
           })}
         </svg>
         {/* Center text */}
-        <div className="absolute inset-0 flex flex-col items-center justify-center rotate-0">
+        <div className="absolute inset-0 flex flex-col items-center justify-center rotate-0" aria-hidden="true">
           <span className="text-lg font-bold text-text leading-none">{primaryPct}%</span>
-          <span className="text-[10px] text-text-muted mt-1 max-w-[60px] truncate text-center">{primaryLang}</span>
+          <span className="text-[10px] text-text-muted mt-1 max-w-[60px] truncate text-center">{displayName(primaryLang)}</span>
         </div>
       </div>
 
       {/* Legend */}
       <div className="flex flex-wrap justify-center gap-x-3 gap-y-1.5 max-w-[220px]">
         {arcs.map((arc) => (
-          <button
+          <span
             key={arc.lang}
-            className="flex items-center gap-1.5 text-[10px] cursor-pointer transition-opacity duration-200 hover:opacity-100"
+            className="flex items-center gap-1.5 text-[10px] transition-opacity duration-200"
             style={{ opacity: hovered && hovered !== arc.lang ? 0.4 : 1 }}
             onMouseEnter={() => setHovered(arc.lang)}
             onMouseLeave={() => setHovered(null)}
           >
-            <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: arc.color }} />
-            <span className="text-text-muted font-medium">{arc.lang}</span>
-            <span className="text-text-muted/60">{(arc.pct * 100).toFixed(1)}%</span>
-          </button>
+            <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: arc.color || DEFAULT_COLOR }} aria-hidden="true" />
+            <span className="text-text-muted font-medium">{displayName(arc.lang)}</span>
+            <span className="text-text-muted/70">{(arc.pct * 100).toFixed(1)}%</span>
+          </span>
         ))}
       </div>
     </div>

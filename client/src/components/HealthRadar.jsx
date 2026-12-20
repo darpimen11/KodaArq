@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useI18n } from "../useI18n";
+import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
 
 /**
  * HealthRadar — SVG pentagon radar chart that evaluates a repo on 5 dimensions.
@@ -13,6 +14,17 @@ const DIMENSION_KEYS = [
   { key: "popularity" },
   { key: "maintenance" },
 ];
+
+// KodaArq palette tokens (kept in sync with index.css)
+const PALETTE = {
+  primary: "#a85a2a",
+  primaryLight: "#efb27f",
+  accentGreen: "#7edb95",
+  warning: "#ffbf5f",
+  danger: "#f87171",
+  text: "#f2eadf",
+  textMuted: "#98a5b3",
+};
 
 function computeScores(repoData) {
   const s = {};
@@ -73,12 +85,15 @@ function polarToCartesian(cx, cy, r, angleDeg) {
 }
 
 export default function HealthRadar({ repoData }) {
-  const [animProgress, setAnimProgress] = useState(0);
+  const prefersReducedMotion = usePrefersReducedMotion();
+  const [animProgress, setAnimProgress] = useState(prefersReducedMotion ? 1 : 0);
   const [hoveredDim, setHoveredDim] = useState(null);
   const { t } = useI18n();
 
   useEffect(() => {
-    if (!repoData) return;
+    if (!repoData) return undefined;
+    if (prefersReducedMotion) return undefined;
+
     let frame;
     let start = null;
     const duration = 1000;
@@ -91,10 +106,11 @@ export default function HealthRadar({ repoData }) {
     };
     frame = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(frame);
-  }, [repoData]);
+  }, [repoData, prefersReducedMotion]);
 
   if (!repoData) return null;
 
+  const progress = prefersReducedMotion ? 1 : animProgress;
   const scores = computeScores(repoData);
   const overall = Math.round(
     DIMENSION_KEYS.reduce((sum, d) => sum + (scores[d.key] || 0), 0) / DIMENSION_KEYS.length
@@ -121,7 +137,7 @@ export default function HealthRadar({ repoData }) {
   // Data polygon
   const dataPoints = DIMENSION_KEYS.map((d, i) => {
     const score = (scores[d.key] || 0) / 100;
-    const r = maxR * score * animProgress;
+    const r = maxR * score * progress;
     return polarToCartesian(cx, cy, r, i * angleStep);
   });
   const dataPolygon = dataPoints.map((p) => `${p.x},${p.y}`).join(" ");
@@ -133,12 +149,22 @@ export default function HealthRadar({ repoData }) {
   });
 
   // Overall score color
-  const scoreColor = overall >= 75 ? "#34d399" : overall >= 50 ? "#fbbf24" : overall >= 25 ? "#fb923c" : "#f87171";
+  const scoreColor = overall >= 75 ? PALETTE.accentGreen : overall >= 50 ? PALETTE.warning : overall >= 25 ? PALETTE.primaryLight : PALETTE.danger;
+  const chartLabel = `${t("health.chartLabel")}: ${t("health.score")} ${overall}/100 — ${labels
+    .map((l) => `${l.label} ${l.score}`)
+    .join(", ")}`;
 
   return (
     <div className="flex flex-col items-center gap-3">
       <div className="relative">
-        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="overflow-visible">
+        <svg
+          width={size}
+          height={size}
+          viewBox={`0 0 ${size} ${size}`}
+          className="overflow-visible"
+          role="img"
+          aria-label={chartLabel}
+        >
           {/* Grid */}
           {gridPolygons.map((pts, i) => (
             <polygon
@@ -159,8 +185,8 @@ export default function HealthRadar({ repoData }) {
           {/* Data area */}
           <polygon
             points={dataPolygon}
-            fill="rgba(232, 145, 90, 0.12)"
-            stroke="#f5b87a"
+            fill="rgba(168, 90, 42, 0.18)"
+            stroke={PALETTE.primaryLight}
             strokeWidth={2}
             strokeLinejoin="round"
             className="transition-all duration-300"
@@ -172,10 +198,11 @@ export default function HealthRadar({ repoData }) {
             return (
               <circle
                 key={dim.key}
-                cx={p.x} cy={p.y}
+                cx={p.x}
+                cy={p.y}
                 r={isHov ? 5 : 3.5}
-                fill={isHov ? "#f5b87a" : "#e8915a"}
-                stroke="#0b1120"
+                fill={isHov ? PALETTE.primaryLight : PALETTE.primary}
+                stroke="#090c11"
                 strokeWidth={2}
                 className="transition-all duration-200 cursor-pointer"
                 onMouseEnter={() => setHoveredDim(dim.key)}
@@ -189,31 +216,33 @@ export default function HealthRadar({ repoData }) {
             return (
               <g key={l.key} className="cursor-pointer" onMouseEnter={() => setHoveredDim(l.key)} onMouseLeave={() => setHoveredDim(null)}>
                 <text
-                  x={l.x} y={l.y - 6}
+                  x={l.x}
+                  y={l.y - 6}
                   textAnchor="middle"
                   className="text-[10px] fill-current transition-colors duration-200 uppercase font-bold tracking-tighter"
-                  style={{ fill: isHov ? "#f1f5f9" : "#94a3b8" }}
+                  style={{ fill: isHov ? PALETTE.text : PALETTE.textMuted }}
                 >
                   {l.label}
                 </text>
                 <text
-                  x={l.x} y={l.y + 8}
+                  x={l.x}
+                  y={l.y + 8}
                   textAnchor="middle"
                   className="text-[11px] font-bold transition-colors duration-200"
-                  style={{ fill: isHov ? "#f5b87a" : "#64748b" }}
+                  style={{ fill: isHov ? PALETTE.primaryLight : PALETTE.textMuted }}
                 >
-                  {Math.round(l.score * animProgress)}
+                  {Math.round(l.score * progress)}
                 </text>
               </g>
             );
           })}
         </svg>
         {/* Center score */}
-        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none" aria-hidden="true">
           <span className="text-2xl font-black leading-none" style={{ color: scoreColor }}>
-            {Math.round(overall * animProgress)}
+            {Math.round(overall * progress)}
           </span>
-          <span className="text-[9px] text-text-muted mt-0.5 uppercase tracking-wider">Score</span>
+          <span className="text-[10px] text-text-muted mt-0.5 uppercase tracking-wider">{t("health.score")}</span>
         </div>
       </div>
     </div>
