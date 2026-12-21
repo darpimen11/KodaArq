@@ -296,7 +296,7 @@ function computeLayout(nodes, edges, width, height, seed = 0) {
   return positions;
 }
 
-export default function ArchitectureGraph({ repoUrl, visible }) {
+export default function ArchitectureGraph({ repoUrl, visible, treePaths = null }) {
   const { t } = useI18n();
   const prefersReducedMotion = usePrefersReducedMotion();
   const [tree, setTree] = useState(null);
@@ -310,6 +310,22 @@ export default function ArchitectureGraph({ repoUrl, visible }) {
 
   useEffect(() => {
     if (!repoUrl || !visible) return;
+
+    if (Array.isArray(treePaths) && treePaths.length > 0) {
+      const key = `visuals:${repoUrl}`;
+      if (fetchedUrlRef.current === key) return;
+      fetchedUrlRef.current = key;
+      queueMicrotask(() => {
+        setAnimProgress(0);
+        setCollapsed(false);
+        setCollapseProgress(1);
+        setLayoutSeed(0);
+        setTree(treePaths);
+        setLoading(false);
+      });
+      return;
+    }
+
     if (fetchedUrlRef.current === repoUrl) return; // already fetched this URL
 
     fetchedUrlRef.current = repoUrl;
@@ -326,7 +342,7 @@ export default function ArchitectureGraph({ repoUrl, visible }) {
       })
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, [repoUrl, visible]);
+  }, [repoUrl, visible, treePaths]);
 
   // Animation (skipped when reduced motion is requested)
   useEffect(() => {

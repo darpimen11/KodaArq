@@ -8,6 +8,7 @@ export function useUsageTracker() {
 
   useEffect(() => {
     const syncState = () => {
+      if (document.hidden) return;
       UsageStorage.checkAndReset();
       setUsage(UsageStorage.get());
       setHasUserKey(ApiKeyStorage.exists());
@@ -17,11 +18,13 @@ export function useUsageTracker() {
 
     window.addEventListener('storage', syncState);
     window.addEventListener(StorageSync.EVENT_NAME, syncState);
+    document.addEventListener('visibilitychange', syncState);
     const intervalId = window.setInterval(syncState, 30000);
 
     return () => {
       window.removeEventListener('storage', syncState);
       window.removeEventListener(StorageSync.EVENT_NAME, syncState);
+      document.removeEventListener('visibilitychange', syncState);
       window.clearInterval(intervalId);
     };
   }, []);

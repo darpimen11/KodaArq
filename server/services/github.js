@@ -106,6 +106,7 @@ export class GitHubService {
     async getRepositoryTree(owner, repo, defaultBranch = "HEAD") {
         const emptyResult = {
             tree: "",
+            treePaths: [],
             sourceFiles: [],
             analysisScope: { filesRead: [], truncatedFiles: [], treeTruncated: false },
         };
@@ -117,6 +118,10 @@ export class GitHubService {
             const tree = entries.slice(0, MAX_TREE_ENTRIES)
                 .map((item) => (item.type === "tree" ? "DIR " : "FILE ") + item.path)
                 .join("\n");
+            const treePaths = entries
+                .filter((item) => (item.type === "blob" || item.type === "tree") && typeof item.path === "string")
+                .map((item) => item.path)
+                .slice(0, 400);
             const selectedFiles = selectSourceFiles(entries);
             const rawBase = "https://raw.githubusercontent.com/" +
                 encodeURIComponent(owner) + "/" + encodeURIComponent(repo) + "/" +
@@ -136,6 +141,7 @@ export class GitHubService {
             const sourceFiles = fetchedFiles.filter(Boolean);
             return {
                 tree,
+                treePaths,
                 sourceFiles,
                 analysisScope: {
                     filesRead: sourceFiles.map((file) => file.path),
@@ -167,6 +173,7 @@ export class GitHubService {
         return {
             owner, repo, repoData, languages, readmeContent,
             tree: treeData.tree,
+            treePaths: treeData.treePaths,
             sourceFiles: treeData.sourceFiles,
             analysisScope: treeData.analysisScope,
         };

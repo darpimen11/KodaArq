@@ -3,7 +3,7 @@ import { useI18n } from "../useI18n";
 import LanguageRing from "./LanguageRing";
 import HealthRadar from "./HealthRadar";
 
-export default function RepoStats({ visible, repoData }) {
+export default function RepoStats({ visible, repoData, languages = null, analysisReady = true }) {
   const [descExpanded, setDescExpanded] = useState(false);
   const [currentTime] = useState(() => Date.now());
   const { t } = useI18n();
@@ -176,7 +176,7 @@ export default function RepoStats({ visible, repoData }) {
             <h3 className="text-[10px] uppercase tracking-widest text-text-muted font-semibold mb-4">
               {t("stats.langDNA")}
             </h3>
-            <LanguageRing repoUrl={repoData.html_url} />
+            <LanguageRing repoUrl={repoData.html_url} languages={languages} allowFetch={analysisReady} />
           </div>
 
           {/* Health Radar */}

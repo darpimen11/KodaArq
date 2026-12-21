@@ -166,6 +166,10 @@ async function fetchRepositoryContext(repoUrl) {
     languages,
     readme: redact(String(readme || "")).slice(0, 5000),
     tree,
+    treePaths: entries
+      .filter((item) => (item.type === "blob" || item.type === "tree") && typeof item.path === "string")
+      .map((item) => item.path)
+      .slice(0, 400),
     sourceFiles,
     analysisScope: {
       filesRead: sourceFiles.map((file) => file.path),
@@ -530,6 +534,7 @@ export async function analyzeRepository(repoUrl, lang, options = {}) {
           analysisScope: parsed.analysisScope || null,
           isUserKey: parsed.isUserKey,
           fallback: Boolean(parsed.fallback),
+          visuals: parsed.visuals || null,
           fromCache: true,
           cachedHours,
         };
@@ -556,6 +561,11 @@ export async function analyzeRepository(repoUrl, lang, options = {}) {
     const repoContext = await fetchRepositoryContext(repoUrl);
     if (!repoContext.sourceFiles.length) throw new Error('No analyzable source files could be retrieved.');
     const prompt = buildAnalysisPrompt(repoUrl, lang, repoContext);
+    const visuals = {
+      repoData: repoContext.repoData,
+      languages: repoContext.languages,
+      treePaths: repoContext.treePaths,
+    };
     
     try {
       if (userProvider === 'openrouter') {
@@ -570,6 +580,7 @@ export async function analyzeRepository(repoUrl, lang, options = {}) {
           analysisScope: repoContext.analysisScope,
           isUserKey: true,
           fallback: false,
+          visuals,
         };
       } else {
         let content = await requestGeminiAnalysis({ apiKey: userKey, prompt });
@@ -583,6 +594,7 @@ export async function analyzeRepository(repoUrl, lang, options = {}) {
           analysisScope: repoContext.analysisScope,
           isUserKey: true,
           fallback: false,
+          visuals,
         };
       }
     } catch (error) {
@@ -612,6 +624,11 @@ export async function analyzeRepository(repoUrl, lang, options = {}) {
       analysisScope: data?.analysisScope || null,
       isUserKey: false,
       fallback: Boolean(data?.fallback),
+      visuals: {
+        repoData: data?.repoData || null,
+        languages: data?.languages || null,
+        treePaths: Array.isArray(data?.treePaths) ? data.treePaths : null,
+      },
     };
   }
 
@@ -621,6 +638,7 @@ export async function analyzeRepository(repoUrl, lang, options = {}) {
     analysisScope: result.analysisScope || null,
     isUserKey: result.isUserKey,
     fallback: Boolean(result.fallback),
+    visuals: result.visuals || null,
     timestamp: Date.now()
   });
   if (serialized.length <= 200000) {

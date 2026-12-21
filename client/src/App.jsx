@@ -86,6 +86,7 @@ function AppMain() {
   const [lastFromCache, setLastFromCache] = useState(false);
   const [cacheAgeHours, setCacheAgeHours] = useState(null);
   const [sharedRepoData, setSharedRepoData] = useState(null);
+  const [analysisVisuals, setAnalysisVisuals] = useState(null);
   const [serviceUnavailable, setServiceUnavailable] = useState(loadServiceUnavailable);
   const [showApiKeyModal, setShowApiKeyModal] = useState(false);
   const [pendingRepoValidation, setPendingRepoValidation] = useState(null);
@@ -149,6 +150,7 @@ function AppMain() {
     let active = true;
 
     const syncServiceStatus = async () => {
+      if (document.hidden) return;
       try {
         const res = await fetch(`/api/status?lang=${encodeURIComponent(lang)}`);
         let data = null;
@@ -176,10 +178,15 @@ function AppMain() {
 
     syncServiceStatus();
     const interval = window.setInterval(syncServiceStatus, serviceDisabled ? 15000 : 60000);
+    const handleVisibility = () => {
+      if (!document.hidden) syncServiceStatus();
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
 
     return () => {
       active = false;
       window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleVisibility);
     };
   }, [lang, serviceDisabled]);
 
@@ -207,6 +214,7 @@ function AppMain() {
     setAnalysis("");
     setAnalysisScope(null);
     setAnalysisFallback(false);
+    setAnalysisVisuals(null);
     setError("");
     setRepoErrorType(null);
     setDuration(0);
@@ -250,6 +258,10 @@ function AppMain() {
       setAnalysisScope(result.analysisScope || null);
       setAnalysisFallback(Boolean(result.fallback));
       setAnalysisLang(lang);
+      if (result.visuals) {
+        setAnalysisVisuals(result.visuals);
+        if (result.visuals.repoData) setSharedRepoData(result.visuals.repoData);
+      }
       setServiceUnavailable(null);
       persistServiceUnavailable(null);
 
@@ -664,12 +676,22 @@ function AppMain() {
 
         {/* Repo Stats */}
         <Suspense fallback={<div className="skeleton h-32 max-w-3xl mx-auto mb-8 rounded-2xl" />}>
-          <RepoStats repoUrl={currentRepoUrl} visible={!!(analysis || loading)} repoData={sharedRepoData} />
+          <RepoStats
+            repoUrl={currentRepoUrl}
+            visible={!!(analysis || loading)}
+            repoData={sharedRepoData}
+            languages={analysisVisuals?.languages || null}
+            analysisReady={Boolean(analysis)}
+          />
         </Suspense>
 
         {/* Architecture Graph */}
         <Suspense fallback={<div className="skeleton h-64 max-w-3xl mx-auto mb-8 rounded-2xl" />}>
-          <ArchitectureGraph repoUrl={currentRepoUrl} visible={!!(analysis || loading)} />
+          <ArchitectureGraph
+            repoUrl={currentRepoUrl}
+            visible={!!analysis}
+            treePaths={analysisVisuals?.treePaths || null}
+          />
         </Suspense>
 
         {/* Repo Personality */}

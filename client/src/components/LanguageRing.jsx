@@ -25,27 +25,35 @@ function getColor(lang, index) {
   return `hsl(${hue}, 65%, 55%)`;
 }
 
-export default function LanguageRing({ repoUrl }) {
+export default function LanguageRing({ repoUrl, languages: providedLanguages = null, allowFetch = true }) {
   const { t } = useI18n();
   const prefersReducedMotion = usePrefersReducedMotion();
-  const [languages, setLanguages] = useState(null);
+  const hasProvided = Boolean(providedLanguages && Object.keys(providedLanguages).length > 0);
+  const [fetched, setFetched] = useState(null);
   const [hovered, setHovered] = useState(null);
   const [animProgress, setAnimProgress] = useState(prefersReducedMotion ? 1 : 0);
 
   useEffect(() => {
-    if (!repoUrl) return undefined;
+    if (hasProvided || !allowFetch || !repoUrl) return undefined;
+
     let cancelled = false;
 
     getRepoLanguages(repoUrl)
       .then((data) => {
-        if (!cancelled && data && Object.keys(data).length > 0) setLanguages(data);
+        if (!cancelled && data && Object.keys(data).length > 0) {
+          setFetched({ url: repoUrl, data });
+        }
       })
       .catch(() => {});
 
     return () => {
       cancelled = true;
     };
-  }, [repoUrl]);
+  }, [repoUrl, hasProvided, allowFetch]);
+
+  const languages = hasProvided
+    ? providedLanguages
+    : (fetched?.url === repoUrl ? fetched.data : null);
 
   // Animate the ring on mount (skipped when reduced motion is requested)
   useEffect(() => {

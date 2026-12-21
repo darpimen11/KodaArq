@@ -2,6 +2,7 @@ import { GitHubService } from "../services/github.js";
 import { GeminiService } from "../services/gemini.js";
 import { OpenRouterService } from "../services/openrouter.js";
 import { buildAiUnavailablePayload, isOriginAllowed } from "../services/apiResponses.js";
+import { buildClientVisuals } from "../services/clientVisuals.js";
 import { acquireRequestGuard } from "../services/requestGuards.js";
 import { getAiAvailability, markAiUnavailable } from "../services/serviceState.js";
 
@@ -99,6 +100,7 @@ export async function analyzeRepository(req, res) {
     let languages;
     let readmeContent = "";
     let prompt = "";
+    let visuals = null;
     let analysisScope = { filesRead: [], truncatedFiles: [], treeTruncated: false };
 
     try {
@@ -116,6 +118,7 @@ export async function analyzeRepository(req, res) {
         languages = repoInfo.languages;
         readmeContent = repoInfo.readmeContent;
         analysisScope = normalizeAnalysisScope(repoInfo);
+        visuals = buildClientVisuals({ repoData, languages, treePaths: repoInfo.treePaths });
 
         if (!analysisScope.filesRead.length) {
             return res.status(422).json({
@@ -134,12 +137,13 @@ export async function analyzeRepository(req, res) {
         if (!availability.available && openRouterEnabled) {
             const analysis = await openRouterService.generateAnalysis(prompt, lang);
             return res.json({
-                analysis, analysisScope, fallback: true, provider: "openrouter", serviceUnavailable: null,
+                analysis, analysisScope, fallback: true, provider: "openrouter",
+                serviceUnavailable: null, ...visuals,
             });
         }
 
         const analysis = await geminiService.generateAnalysis(prompt, lang);
-        return res.json({ analysis, analysisScope, serviceUnavailable: null });
+        return res.json({ analysis, analysisScope, serviceUnavailable: null, ...visuals });
     } catch (error) {
         const statusCode = error.status || error.response?.status || 500;
         console.error("[analyze] Error caught:", {
@@ -155,7 +159,8 @@ export async function analyzeRepository(req, res) {
             try {
                 const analysis = await openRouterService.generateAnalysis(prompt, lang);
                 return res.json({
-                    analysis, analysisScope, fallback: true, provider: "openrouter", serviceUnavailable: null,
+                    analysis, analysisScope, fallback: true, provider: "openrouter",
+                    serviceUnavailable: null, ...visuals,
                 });
             } catch (openRouterError) {
                 console.error("[analyze] OpenRouter fallback failed:", {
@@ -179,7 +184,7 @@ export async function analyzeRepository(req, res) {
             const analysis = geminiService.buildFallbackAnalysis(
                 repoData, languages, readmeContent, String(reason), lang, analysisScope
             );
-            return res.json({ analysis, analysisScope, fallback: true, serviceUnavailable: null });
+            return res.json({ analysis, analysisScope, fallback: true, serviceUnavailable: null, ...visuals });
         }
 
         const isAiError = isAiProviderError(error);
