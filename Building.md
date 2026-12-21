@@ -17,6 +17,20 @@ Este documento resume decisões de arquitetura e limites conhecidos do KodaArq. 
 - `api/` — funções serverless da Vercel (`analyze`, `status`, `share`, `badge`).
 - `docs/` — auditoria e notas de atualização.
 
+## Engenharia (Fase 3)
+
+- **Rate limit e estado partilhados:** `server/services/sharedStore.js` cria um cliente Upstash Redis quando `KV_REST_API_URL`/`KV_REST_API_TOKEN` (ou `UPSTASH_REDIS_REST_*`) existem. `requestGuards.js` e `serviceState.js` usam esse store e caem para memória local quando não está configurado. O IP é extraído de cabeçalhos de plataforma (`x-real-ip`/`x-vercel-forwarded-for`) e só confia em `x-forwarded-for` com `TRUST_PROXY=1` ou em Vercel.
+- **CORS e cabeçalhos:** `apiResponses.js` aceita same-origin e origens em `ALLOWED_ORIGINS`, define `nosniff`, `X-Frame-Options: DENY`, CSP restritiva e `no-store`. `vercel.json` define CSP, HSTS, `Referrer-Policy` e `Permissions-Policy` para todas as rotas.
+- **Segredos e logs:** Gemini usa `x-goog-api-key` (servidor e cliente); logs de erro guardam apenas mensagens curtas/estado, nunca corpos de resposta, prompts ou chaves. O README é redigido antes de entrar no prompt e o conteúdo não confiável é delimitado por `UNTRUSTED_*`.
+- **Share e badge:** `shareValidation.js` valida UUID, URL GitHub, tamanhos e scope; `api/share/*` e `api/badge/[...slug].js` aplicam limites, rate limit e devolvem erros claros quando o Redis falta.
+- **Cliente:** `client/src/lib/githubClient.js` centraliza metadados, linguagens e árvore GitHub com cache curto e deduplicação; `axios` e `react-toastify` foram removidos. Fontes são auto-hospedadas em `client/public/fonts` e o CSS de produção é inline no `index.html`.
+- **Performance medida:** Lighthouse mobile (3 execuções em `vite preview`, Lighthouse 13.4): LCP 2,30–2,44 s, CLS 0,000–0,003, Performance 93–94, Acessibilidade 100, SEO 100; JS inicial 90,4 KB gzip (orçamento <170 KB). Best Practices local 96 por 404 dos scripts `/_vercel/*` no preview; validar no domínio final.
+- **Testes e CI:** `node --test` cobre guards, estado partilhado, validação de share/badge, CORS/cabeçalhos, cache GitHub e normalização de URL; `.github/workflows/quality.yml` corre audits, testes, lint e build com actions fixadas por SHA.
+
+## Passos manuais
+
+A lista completa de verificação pós-deploy está em [docs/devto-update.md](docs/devto-update.md), incluindo renomear o repositório, confirmar domínio Vercel, configurar env vars/Redis, rodar Lighthouse em produção e validar o workflow manual.
+
 ## Decisões de produto
 
 - **Tema:** dark-only, com a decisão documentada e `color-scheme: dark`.

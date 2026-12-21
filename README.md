@@ -63,7 +63,7 @@ These visuals are derived from GitHub metadata and sampled tree paths; they are 
 | Frontend | React 19, Vite 7.3, TailwindCSS v4, pure SVG |
 | Backend | Express 5, Google Gemini AI (default) + OpenRouter failover, GitHub REST API |
 | Deploy | Vercel (serverless functions) |
-| Performance | React.lazy code-splitting, shared API data, Vercel Speed Insights |
+| Performance | React.lazy code-splitting, shared API data with short-lived cache, self-hosted fonts, inlined CSS, Vercel Speed Insights |
 | Accessibility | WCAG landmarks, ARIA labels, keyboard-friendly charts, focus-visible, reduced motion |
 | SEO | Open Graph, Twitter Cards, JSON-LD structured data |
 | i18n | English, Portuguese |
@@ -98,11 +98,42 @@ Open [http://localhost:5173](http://localhost:5173).
 
 ### 3. Production environment (Vercel)
 
-Configure the required variables from `server/.env.example`, plus `KV_REST_API_URL` / `KV_REST_API_TOKEN` for share links. Then deploy from the repository root with the existing `vercel.json` configuration.
+Configure the variables from `server/.env.example`. `KV_REST_API_URL` / `KV_REST_API_TOKEN` (or the `UPSTASH_REDIS_REST_*` equivalents) are required for share links and are also used to share rate-limit and AI-outage state across serverless instances. Without Redis, those counters fall back to per-instance memory.
 
-## Free usage and personal API keys
+Optional hardening variables:
 
-KodaArq allows 2 free analyses per day per client, with server-side request guards. After the free limit, you can add your own Gemini or OpenRouter API key. Personal keys are stored locally in the browser and sent directly to the selected AI provider, never to KodaArq servers.
+| Variable | Purpose |
+|----------|---------|
+| `ALLOWED_ORIGINS` | Comma-separated list of additional browser origins allowed to call `/api/*` |
+| `TRUST_PROXY=1` | Trust `x-forwarded-for` on a self-hosted deployment behind a trusted proxy |
+| `MAX_REQUESTS_PER_MINUTE` | Per-IP request budget for `/api/analyze` (default `15`) |
+| `MAX_CONCURRENT_REQUESTS_PER_IP` | Per-IP concurrent analyses (default `2`) |
+| `AI_OUTAGE_WINDOW_MS` | Default AI outage backoff window in milliseconds |
+
+Then deploy from the repository root with the existing `vercel.json` configuration. `vercel.json` also sets a Content-Security-Policy, HSTS, `X-Frame-Options`, `Referrer-Policy`, and `Permissions-Policy` for all routes.
+
+## Free usage, rate limits and personal API keys
+
+KodaArq allows 2 free analyses per day per client. That counter is a UX convenience; the backend separately enforces per-IP rate limits and concurrency guards, shared through Upstash Redis when configured. The `/api/analyze` endpoint is public by design and accepts same-origin requests plus origins listed in `ALLOWED_ORIGINS`.
+
+After the free limit, you can add your own Gemini or OpenRouter API key. Personal keys are stored locally in the browser and sent directly to the selected AI provider, never to KodaArq servers. Gemini requests send the key in the `x-goog-api-key` header rather than a URL query parameter.
+
+## Share links and badge
+
+- Share links are stored for 30 days and are readable by anyone who has the UUID link. Payloads are validated and size-limited (analysis text up to 200 KB, total payload up to 250 KB).
+- `GET /api/share/:id` validates the UUID format, and both share endpoints apply per-IP rate limits.
+- `GET /api/badge/:owner/:repo.svg` validates the repository slug and applies its own rate limit.
+- When Redis is not configured, share endpoints return `503 SHARE_UNAVAILABLE` with a clear message instead of crashing.
+
+## Performance and accessibility
+
+Measured locally against the production build (`vite preview`) with Lighthouse 13 mobile throttling, 3 runs: LCP 2.30–2.44 s, CLS 0.000–0.003, Performance 93–94, Accessibility 100, SEO 100, initial JS 90.4 KB gzip. Best Practices scored 96 locally only because Vercel's `/_vercel/*` analytics scripts return 404 outside Vercel; re-measure on the deployed domain. Fonts are self-hosted (latin subset) and the production stylesheet is inlined to avoid a render-blocking request.
+
+## Security notes
+
+- Repository content (README, tree, source files) is redacted for common credential patterns before being sent to an AI provider and is wrapped in explicit untrusted-data delimiters so the model treats it as data, not instructions.
+- Server logs record status codes and short error messages, not provider response bodies, prompts, or user keys.
+- API responses include `nosniff`, `no-referrer`, frame-denial and restrictive CSP headers; CORS echoes only same-origin or allow-listed origins.
 
 ## Contributing
 

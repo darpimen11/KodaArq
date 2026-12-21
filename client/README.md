@@ -23,9 +23,11 @@ The Vite dev server proxies `/api` requests to the Express backend at `http://12
 
 - `src/brand.js` — single source of truth for KodaArq brand strings and storage keys
 - `src/components/` — UI components
-- `src/lib/` — client-side API and storage helpers
+- `src/lib/` — client-side API, GitHub cache, and storage helpers
 - `src/hooks/` — React hooks
 - `src/i18n-context.js` / `src/i18n.jsx` — English and Portuguese translations
+- `public/fonts/` — self-hosted latin-subset variable fonts
+- `public/robots.txt` / `public/sitemap.xml` — crawler metadata
 
 ## Environment
 
