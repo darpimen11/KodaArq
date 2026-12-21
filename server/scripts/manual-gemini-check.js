@@ -7,8 +7,7 @@ import { GeminiService } from "../services/gemini.js";
 
 const g = new GeminiService();
 
-console.log("API Key exists:", !!g.apiKey);
-console.log("API Key length:", (g.apiKey || "").length);
+console.log("API Key configured:", Boolean(g.apiKey));
 
 try {
     const models = await g.discoverAvailableModels();
@@ -26,16 +25,15 @@ try {
         );
         console.log("Prompt length:", testPrompt.length);
         const result = await g.generateAnalysis(testPrompt);
-        console.log("\n=== RESULT (first 1500 chars) ===");
-        console.log(result.slice(0, 1500));
-        console.log("\n=== SECTIONS FOUND ===");
-        const sections = result.match(/^## \w+/gm);
-        console.log(sections);
+        console.log("\n=== RESULT METADATA ===");
+        console.log("Characters:", result.length);
+        const sections = result.match(/^## \w+/gm) || [];
+        console.log("Sections found:", sections.length, sections);
     }
 } catch (e) {
-    console.error("Error:", e.message);
-    if (e.response) {
+    console.error("Error:", String(e?.message || "unknown").slice(0, 200));
+    if (e?.response) {
         console.error("Status:", e.response.status);
-        console.error("Data:", JSON.stringify(e.response.data).slice(0, 500));
+        console.error("Provider status:", e.response.data?.error?.status || "n/a");
     }
 }

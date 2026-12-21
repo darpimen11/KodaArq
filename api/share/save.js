@@ -1,48 +1,61 @@
-import crypto from 'crypto';
-import { Redis } from '@upstash/redis';
-import { applyApiHeaders } from '../../server/services/apiResponses.js';
-
-const redis = new Redis({
-  url: process.env.KV_REST_API_URL,
-  token: process.env.KV_REST_API_TOKEN,
-});
+import crypto from "crypto";
+import { applyApiHeaders, isOriginAllowed } from "../../server/services/apiResponses.js";
+import { acquireRequestGuard } from "../../server/services/requestGuards.js";
+import { getSharedRedis } from "../../server/services/sharedStore.js";
+import { validateSharePayload } from "../../server/services/shareValidation.js";
 
 const SHARE_TTL = 2592000; // 30 days in seconds
 
 export default async function handler(req, res) {
-  applyApiHeaders(res);
+  applyApiHeaders(res, req);
 
-  if (req.method === 'OPTIONS') {
+  if (req.method === "OPTIONS") {
     return res.status(200).end();
   }
 
-  if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method not allowed' });
+  if (req.method !== "POST") {
+    return res.status(405).json({ error: "Method not allowed" });
+  }
+
+  if (!isOriginAllowed(req)) {
+    return res.status(403).json({ error: "Origin not allowed", code: "ORIGIN_NOT_ALLOWED" });
+  }
+
+  const guard = await acquireRequestGuard(req, {
+    namespace: "share-save",
+    maxPerWindow: 10,
+    maxConcurrent: 2,
+  });
+  if (!guard.ok) {
+    if (guard.retryAfterSeconds) res.setHeader("Retry-After", String(guard.retryAfterSeconds));
+    return res.status(guard.status).json(guard.payload);
   }
 
   try {
-    const { repoUrl, analysisResult, summary, strengths, weaknesses } = req.body || {};
-
-    if (!repoUrl || typeof repoUrl !== 'string' || repoUrl.trim() === '') {
-      return res.status(400).json({ error: 'Missing or invalid field: repoUrl' });
+    const redis = getSharedRedis();
+    if (!redis) {
+      return res.status(503).json({
+        error: "Share links are not configured on this deployment.",
+        code: "SHARE_UNAVAILABLE",
+      });
     }
-    if (!analysisResult || typeof analysisResult !== 'string' || analysisResult.trim() === '') {
-      return res.status(400).json({ error: 'Missing or invalid field: analysisResult' });
+
+    const validation = validateSharePayload(req.body);
+    if (!validation.ok) {
+      return res.status(validation.status).json({
+        error: validation.error,
+        code: validation.code,
+      });
     }
 
     const id = crypto.randomUUID();
-
-    await redis.set(`share:${id}`, JSON.stringify({
-      repoUrl: repoUrl.trim(),
-      analysisResult,
-      summary: typeof summary === 'string' ? summary : '',
-      strengths: typeof strengths === 'string' ? strengths : '',
-      weaknesses: typeof weaknesses === 'string' ? weaknesses : '',
-    }), { ex: SHARE_TTL });
+    await redis.set(`share:${id}`, JSON.stringify(validation.value), { ex: SHARE_TTL });
 
     return res.status(200).json({ id, url: `/share/${id}` });
   } catch (error) {
-    console.error('Share save error:', error);
-    return res.status(500).json({ error: 'Failed to save shared analysis' });
+    console.error("[share] Save failed:", String(error?.message || "unknown").slice(0, 200));
+    return res.status(500).json({ error: "Failed to save shared analysis", code: "SHARE_SAVE_FAILED" });
+  } finally {
+    await guard.release?.();
   }
 }

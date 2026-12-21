@@ -2,7 +2,7 @@ import { analyzeRepository } from "../server/controllers/analyzeController.js";
 import { applyApiHeaders } from "../server/services/apiResponses.js";
 
 export default async function handler(req, res) {
-    applyApiHeaders(res);
+    applyApiHeaders(res, req);
 
     if (req.method === "OPTIONS") return res.status(200).end();
     if (req.method !== "POST") {

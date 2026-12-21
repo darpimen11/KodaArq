@@ -1,6 +1,5 @@
 import "dotenv/config";
 import express from "express";
-import cors from "cors";
 import analyzeRouter from "./routes/analyze.js";
 import { applyApiHeaders, buildAiUnavailablePayload } from "./services/apiResponses.js";
 import { getAiAvailability } from "./services/serviceState.js";
@@ -10,26 +9,25 @@ const app = express();
 app.disable("x-powered-by");
 const openRouterService = new OpenRouterService();
 
-// Middleware
-app.use(cors());
+// Middleware (CORS and security headers are applied per-request below)
 app.use(express.json({ limit: "16kb" }));
 app.use((req, res, next) => {
-    applyApiHeaders(res);
+    applyApiHeaders(res, req);
     next();
 });
 
 // Health check
-app.get("/health", (_req, res) => {
-    const availability = getAiAvailability();
+app.get("/health", async (_req, res) => {
+    const availability = await getAiAvailability();
     return res.json({
         ok: true,
         ai: availability,
     });
 });
 
-app.get("/status", (req, res) => {
+app.get("/status", async (req, res) => {
     const lang = req.query?.lang === "pt" ? "pt" : "en";
-    const availability = getAiAvailability();
+    const availability = await getAiAvailability();
     const hasOpenRouterFallback = openRouterService.isConfigured();
 
     if (availability.available || hasOpenRouterFallback) {

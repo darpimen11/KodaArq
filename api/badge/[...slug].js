@@ -1,52 +1,72 @@
 import { GitHubService } from "../../server/services/github.js";
 import { SERVICE_BRAND } from "../../server/services/brand.js";
+import { applyApiHeaders } from "../../server/services/apiResponses.js";
+import { acquireRequestGuard } from "../../server/services/requestGuards.js";
+import { validateBadgeSlug } from "../../server/services/shareValidation.js";
 
 const githubService = new GitHubService();
 
 function calculateScore(repoData, readmeContent) {
     let score = 0;
-    
+
     // Stars: max 40 points
     const stars = repoData.stargazers_count || 0;
     score += Math.min(40, (stars / 500) * 40);
-    
+
     // README: max 25 points
     if (readmeContent && readmeContent.length > 100) score += 25;
-    
+
     // Topics: max 20 points
     if (repoData.topics && repoData.topics.length > 0) score += 20;
-    
+
     // License: max 15 points
     if (repoData.license) score += 15;
-    
+
     return Math.max(10, Math.min(100, Math.round(score)));
 }
 
+function errorSvg() {
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="20">
+        <rect width="120" height="20" fill="#ef4444"/>
+        <text x="60" y="14" fill="#fff" text-anchor="middle" font-family="sans-serif" font-size="11">Error</text>
+    </svg>`;
+}
+
 export default async function handler(req, res) {
+    applyApiHeaders(res, req);
+
     if (req.method === "OPTIONS") return res.status(200).end();
     if (req.method !== "GET") {
         return res.status(405).json({ error: "Method not allowed" });
     }
 
-    try {
-        const { slug } = req.query;
-        if (!slug || slug.length < 2) {
-            return res.status(400).json({ error: "Invalid repository format. Use owner/repo" });
-        }
-        
-        const owner = slug[0];
-        const repo = slug[1].replace(/\.svg$/, "");
+    const guard = await acquireRequestGuard(req, {
+        namespace: "badge",
+        maxPerWindow: 30,
+        maxConcurrent: 5,
+    });
+    if (!guard.ok) {
+        if (guard.retryAfterSeconds) res.setHeader("Retry-After", String(guard.retryAfterSeconds));
+        return res.status(guard.status).json(guard.payload);
+    }
 
-        const repoUrl = `https://github.com/${owner}/${repo}`;
+    try {
+        const parsed = validateBadgeSlug(req.query?.slug);
+        if (!parsed) {
+            res.setHeader("Content-Type", "image/svg+xml");
+            res.setHeader("Cache-Control", "no-cache");
+            return res.status(200).send(errorSvg());
+        }
+
+        const repoUrl = `https://github.com/${parsed.owner}/${parsed.repo}`;
         const repoInfo = await githubService.getRepositoryInfo(repoUrl);
-        
         const score = calculateScore(repoInfo.repoData, repoInfo.readmeContent);
-        
+
         let color = "#ef4444"; // red
         if (score >= 80) color = "#22c55e"; // green
         else if (score >= 50) color = "#f59e0b"; // yellow
-        
-        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="20">
+
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="20" role="img" aria-label="${SERVICE_BRAND.name}: ${score}/100">
     <linearGradient id="b" x2="0" y2="100%">
         <stop offset="0" stop-color="#bbb" stop-opacity=".1"/>
         <stop offset="1" stop-opacity=".1"/>
@@ -71,12 +91,11 @@ export default async function handler(req, res) {
         res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate");
         return res.status(200).send(svg);
     } catch (error) {
-        const errorSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="20">
-            <rect width="120" height="20" fill="#ef4444"/>
-            <text x="60" y="14" fill="#fff" text-anchor="middle" font-family="sans-serif" font-size="11">Error</text>
-        </svg>`;
+        console.warn("[badge] Request failed:", String(error?.message || "unknown").slice(0, 200));
         res.setHeader("Content-Type", "image/svg+xml");
         res.setHeader("Cache-Control", "no-cache");
-        return res.status(200).send(errorSvg);
+        return res.status(200).send(errorSvg());
+    } finally {
+        await guard.release?.();
     }
 }

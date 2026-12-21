@@ -4,8 +4,8 @@ import { OpenRouterService } from "../server/services/openrouter.js";
 
 const openRouterService = new OpenRouterService();
 
-export default function handler(req, res) {
-    applyApiHeaders(res);
+export default async function handler(req, res) {
+    applyApiHeaders(res, req);
 
     if (req.method === "OPTIONS") {
         return res.status(200).end();
@@ -16,7 +16,7 @@ export default function handler(req, res) {
     }
 
     const lang = req.query?.lang === "pt" ? "pt" : "en";
-    const availability = getAiAvailability();
+    const availability = await getAiAvailability();
     const hasOpenRouterFallback = openRouterService.isConfigured();
 
     if (availability.available || hasOpenRouterFallback) {

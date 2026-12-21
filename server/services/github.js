@@ -1,5 +1,5 @@
 import axios from "axios";
-import { prepareSourceContent, selectSourceFiles } from "./repositoryFiles.js";
+import { prepareSourceContent, redactSensitiveContent, selectSourceFiles } from "./repositoryFiles.js";
 import { SERVICE_BRAND } from "./brand.js";
 
 const MAX_TREE_ENTRIES = 100;
@@ -66,6 +66,7 @@ export class GitHubService {
         const owner = pathParts[0];
         const repo = pathParts[1]?.replace(/\.git$/i, "");
         if (!owner || !repo || pathParts.length !== 2 ||
+            owner === "." || owner === ".." || repo === "." || repo === ".." ||
             !/^[A-Za-z0-9_.-]+$/.test(owner) || !/^[A-Za-z0-9_.-]+$/.test(repo)) {
             const error = new Error("URL de repositório inválida.");
             error.status = 400;
@@ -99,7 +100,7 @@ export class GitHubService {
             "https://api.github.com/repos/" + owner + "/" + repo + "/readme",
             { headers: { ...this.baseHeaders, Accept: "application/vnd.github.v3.raw" } }
         );
-        return String(response.data || "").slice(0, 12000);
+        return redactSensitiveContent(String(response.data || "")).slice(0, 12000);
     }
 
     async getRepositoryTree(owner, repo, defaultBranch = "HEAD") {

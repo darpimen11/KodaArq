@@ -1,7 +1,7 @@
 import { GitHubService } from "../services/github.js";
 import { GeminiService } from "../services/gemini.js";
 import { OpenRouterService } from "../services/openrouter.js";
-import { buildAiUnavailablePayload } from "../services/apiResponses.js";
+import { buildAiUnavailablePayload, isOriginAllowed } from "../services/apiResponses.js";
 import { acquireRequestGuard } from "../services/requestGuards.js";
 import { getAiAvailability, markAiUnavailable } from "../services/serviceState.js";
 
@@ -72,14 +72,28 @@ function normalizeAnalysisScope(repoInfo) {
 
 export async function analyzeRepository(req, res) {
     const lang = req.body?.lang === "pt" ? "pt" : "en";
-    const availability = getAiAvailability();
+
+    if (!isOriginAllowed(req)) {
+        return res.status(403).json({
+            error: lang === "pt" ? "Origem não autorizada" : "Origin not allowed",
+            code: "ORIGIN_NOT_ALLOWED",
+            hint: lang === "pt"
+                ? "Esta API só aceita pedidos da aplicação KodaArq ou de origens configuradas."
+                : "This API only accepts requests from the KodaArq app or configured origins.",
+        });
+    }
+
+    const availability = await getAiAvailability();
     const openRouterEnabled = openRouterService.isConfigured();
     if (!availability.available && !openRouterEnabled) {
         return res.status(503).json(buildAiUnavailablePayload(lang, availability));
     }
 
-    const guard = acquireRequestGuard(req);
-    if (!guard.ok) return res.status(guard.status).json(guard.payload);
+    const guard = await acquireRequestGuard(req, { namespace: "analyze", lang });
+    if (!guard.ok) {
+        if (guard.retryAfterSeconds) res.setHeader("Retry-After", String(guard.retryAfterSeconds));
+        return res.status(guard.status).json(guard.payload);
+    }
 
     let repoData;
     let languages;
@@ -129,10 +143,10 @@ export async function analyzeRepository(req, res) {
     } catch (error) {
         const statusCode = error.status || error.response?.status || 500;
         console.error("[analyze] Error caught:", {
-            message: error.message,
+            message: String(error?.message || "unknown").slice(0, 200),
             statusCode,
-            responseStatus: error.response?.status,
-            responseData: JSON.stringify(error.response?.data || {}).slice(0, 500),
+            providerStatus: error?.response?.data?.error?.status || null,
+            providerCode: error?.response?.data?.error?.code || null,
         });
 
         const canUseOpenRouter = isAiProviderError(error) &&
@@ -145,15 +159,14 @@ export async function analyzeRepository(req, res) {
                 });
             } catch (openRouterError) {
                 console.error("[analyze] OpenRouter fallback failed:", {
-                    message: openRouterError?.message,
-                    responseStatus: openRouterError?.response?.status,
-                    responseData: JSON.stringify(openRouterError?.response?.data || {}).slice(0, 500),
+                    message: String(openRouterError?.message || "unknown").slice(0, 200),
+                    responseStatus: openRouterError?.response?.status || null,
                 });
             }
         }
 
         if (isAiQuotaError(error)) {
-            const unavailableState = markAiUnavailable({
+            const unavailableState = await markAiUnavailable({
                 reason: "quota_exceeded", provider: "AI", retryAfterMs: parseRetryAfterMs(error),
             });
             return res.status(503).json(buildAiUnavailablePayload(lang, unavailableState));
@@ -180,6 +193,6 @@ export async function analyzeRepository(req, res) {
             analysisScope,
         });
     } finally {
-        guard.release?.();
+        await guard.release?.();
     }
 }
