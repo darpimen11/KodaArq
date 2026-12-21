@@ -127,7 +127,7 @@ After the free limit, you can add your own Gemini or OpenRouter API key. Persona
 
 ## Performance and accessibility
 
-Measured locally against the production build (`vite preview`) with Lighthouse 13 mobile throttling, 3 runs: LCP 2.30–2.44 s, CLS 0.000–0.003, Performance 93–94, Accessibility 100, SEO 100, initial JS 90.4 KB gzip. Best Practices scored 96 locally only because Vercel's `/_vercel/*` analytics scripts return 404 outside Vercel; re-measure on the deployed domain. Fonts are self-hosted (latin subset) and the production stylesheet is inlined to avoid a render-blocking request.
+Measured locally against the production build (`vite preview`) with Lighthouse 13 mobile throttling, 3 runs: LCP 2.30–2.44 s, CLS 0.000–0.003, Performance 93–94, Accessibility 100, SEO 100, initial JS 90.4 KB gzip. Best Practices scored 96 locally only because Vercel's `/_vercel/*` analytics scripts return 404 outside Vercel; re-measure on the deployed domain. Fonts are self-hosted (latin subset) and the production stylesheet is inlined to avoid a render-blocking request. `/api/analyze` also returns a bounded subset of repository metadata, languages and tree paths so the visualizations render without extra browser-side GitHub calls; polling pauses while the tab is hidden.
 
 ## Security notes
 

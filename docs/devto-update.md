@@ -36,7 +36,7 @@ O RepoLens AI passou a chamar-se **KodaArq**. Mais do que uma mudança de nome, 
 - Fontes auto-hospedadas (subset latino, variável): Fraunces, Manrope e JetBrains Mono; removidas dependências de fontes externas.
 - CSS de produção inline no `index.html` para eliminar um pedido render-blocking.
 - `HeroOrb` sem blurs de 120 px e com menos partículas; elementos LCP sem animação de opacidade.
-- Chamadas GitHub do cliente consolidadas num helper com cache curto e deduplicação de pedidos em voo.
+- Chamadas GitHub do cliente consolidadas num helper com cache curto e deduplicação de pedidos em voo; `/api/analyze` devolve metadados/linguagens/árvore limitados para os gráficos e o polling pausa com o separador oculto.
 - Cache local de análises limitado por tamanho e número de entradas, com tratamento de `QuotaExceededError`.
 - Bundle inicial reduzido de **122,6 KB** para **90,4 KB gzip** (orçamento: <170 KB).
 
@@ -62,7 +62,7 @@ O RepoLens AI passou a chamar-se **KodaArq**. Mais do que uma mudança de nome, 
 - A análise continua limitada a uma amostra de até 8 ficheiros; o relatório não substitui revisão humana.
 - O limite gratuito de 2 análises/dia no cliente é uma conveniência de UX; a proteção real é o rate limit/concorrência por IP no servidor.
 - Sem Redis/KV configurado, os contadores ficam por instância e os share links ficam indisponíveis.
-- Os dados do GitHub continuam a ser obtidos no cliente para os gráficos; o cache reduz pedidos duplicados, mas não substitui autenticação no servidor.
+- No modo com chave pessoal, os dados do GitHub continuam a ser obtidos no cliente (com cache e deduplicação); no modo servidor, `/api/analyze` devolve os dados limitados necessários aos gráficos, mas a pré-validação do repositório no formulário ainda consulta a API pública do GitHub no browser.
 
 ## Passos manuais pendentes
 
