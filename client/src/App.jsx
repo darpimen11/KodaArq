@@ -4,14 +4,11 @@ import HeroOrb from "./components/HeroOrb";
 import RepoErrorCard from "./components/RepoErrorCard";
 import { useI18n } from "./useI18n";
 import { SpeedInsights } from "@vercel/speed-insights/react";
-import { toast, ToastContainer } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
-import axios from "axios";
 
 // API Key Management
 import { useUsageTracker } from "./hooks/useUsageTracker";
 import { analyzeRepository } from "./lib/geminiClient";
-import { validateRepoBeforeAnalysis } from "./lib/githubClient";
+import { getRepoMetadata, validateRepoBeforeAnalysis } from "./lib/githubClient";
 import { StorageSync } from "./lib/apiKeyStorage";
 import { API_CONFIG } from "./constants/config";
 import { BRAND, STORAGE } from "./brand";
@@ -153,14 +150,17 @@ function AppMain() {
 
     const syncServiceStatus = async () => {
       try {
-        const res = await axios.get("/api/status", {
-          params: { lang },
-          validateStatus: (status) => status === 200 || status === 503,
-        });
+        const res = await fetch(`/api/status?lang=${encodeURIComponent(lang)}`);
+        let data = null;
+        try {
+          data = await res.json();
+        } catch {
+          data = null;
+        }
 
         if (!active) return;
 
-        const outage = res.data?.serviceUnavailable || null;
+        const outage = data?.serviceUnavailable || null;
         if (res.status === 503 && outage) {
           setServiceUnavailable(outage);
           persistServiceUnavailable(outage);
@@ -186,16 +186,12 @@ function AppMain() {
   // Shared GitHub API fetch — feeds both RepoStats and RepoPersonality
   useEffect(() => {
     if (!currentRepoUrl) return;
-    const match = currentRepoUrl.match(/github\.com\/([^/]+)\/([^/]+)/);
-    if (!match) return;
     if (fetchedRepoRef.current === currentRepoUrl) return;
     fetchedRepoRef.current = currentRepoUrl;
     setSharedRepoData(null);
 
-    const [, owner, repo] = match;
-    fetch(`https://api.github.com/repos/${owner}/${repo.replace(/\.git$/, "")}`)
-      .then((r) => r.ok ? r.json() : null)
-      .then((data) => { if (data) setSharedRepoData(data); })
+    getRepoMetadata(currentRepoUrl)
+      .then((result) => { if (result?.ok && result.data) setSharedRepoData(result.data); })
       .catch(() => {});
   }, [currentRepoUrl]);
 
@@ -257,10 +253,7 @@ function AppMain() {
       setServiceUnavailable(null);
       persistServiceUnavailable(null);
 
-      // Show cache indication if data came from cache
-      if (result.fromCache) {
-        toast.info(t("analysis.fromCache", "Analysis loaded from cache."));
-      }
+      // Cache indication is rendered by the cache banner in the results area.
       setLastFromCache(Boolean(result.fromCache));
       setCacheAgeHours(Number.isFinite(result.cachedHours) ? result.cachedHours : null);
 
@@ -368,7 +361,7 @@ function AppMain() {
               onClick={toggleLang}
               className="flex items-center justify-center min-w-11 min-h-11 rounded-lg bg-white/[0.04] border border-white/[0.08] hover:border-primary/30 hover:bg-primary/5 transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               title={lang === "en" ? t("lang.switchToPt") : t("lang.switchToEn")}
-              aria-label={lang === "en" ? t("lang.ariaSwitchToPt") : t("lang.ariaSwitchToEn")}
+              aria-label={lang === "en" ? `EN — ${t("lang.ariaSwitchToPt")}` : `PT — ${t("lang.ariaSwitchToEn")}`}
             >
               <span className="text-[10px] font-bold" aria-hidden="true">{lang === "en" ? "EN" : "PT"}</span>
             </button>
@@ -409,7 +402,7 @@ function AppMain() {
 
           <div className="grid lg:grid-cols-[1.1fr_0.9fr] gap-10 xl:gap-14 items-start">
             <div className="relative z-10">
-              <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-primary/[0.08] border border-primary/[0.15] text-primary-light text-xs font-medium mb-8 backdrop-blur-sm animate-fade-in">
+              <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-primary/[0.08] border border-primary/[0.15] text-primary-light text-xs font-medium mb-8 animate-fade-in">
                 <span className="relative flex h-2 w-2">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent opacity-60"></span>
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-accent"></span>
@@ -417,21 +410,21 @@ function AppMain() {
                 {t("header.badge")}
               </div>
 
-              <p className="text-[11px] uppercase tracking-[0.32em] text-text-muted/70 mb-5 eyebrow-line animate-fade-in">
+              <p className="text-[11px] uppercase tracking-[0.32em] text-text-muted/70 mb-5 eyebrow-line">
                 {t("hero.eyebrow")}
               </p>
-              <h2 className="font-display text-[2.8rem] sm:text-[4.6rem] lg:text-[5.6rem] font-semibold text-text leading-[0.95] mb-6 tracking-[-0.03em] animate-fade-in" style={{ animationDelay: '100ms' }}>
+              <h2 className="font-display text-[2.8rem] sm:text-[4.6rem] lg:text-[5.6rem] font-semibold text-text leading-[0.95] mb-6 tracking-[-0.03em]">
                 {t("hero.title1")}
                 <br />
                 <span className="bg-gradient-to-r from-primary-light via-[#ffe2c6] to-accent bg-clip-text text-transparent animate-gradient bg-[length:200%_auto]">
                   {t("hero.title2")}
                 </span>
               </h2>
-              <p className="text-text-muted max-w-2xl mb-10 text-base sm:text-lg leading-relaxed animate-fade-in" style={{ animationDelay: '200ms' }}>
+              <p className="text-text-muted max-w-2xl mb-10 text-base sm:text-lg leading-relaxed">
                 {t("hero.desc")}
               </p>
 
-              <div className="flex flex-wrap gap-3 mb-10 animate-fade-in" style={{ animationDelay: '260ms' }}>
+              <div className="flex flex-wrap gap-3 mb-10">
                 {heroSignals.map((signal) => (
                   <span key={signal} className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full panel-metal text-xs uppercase tracking-[0.2em] text-text-muted/85">
                     <span className="w-1.5 h-1.5 rounded-full bg-primary-light" aria-hidden="true" />
@@ -729,7 +722,12 @@ function AppMain() {
         {analysis && !loading && (
           <div className="max-w-3xl md:max-w-5xl mx-auto flex justify-end mb-2">
             <Suspense fallback={null}>
-              <ShareAnalysis analysis={analysis} repoUrl={currentRepoUrl} />
+              <ShareAnalysis
+                analysis={analysis}
+                repoUrl={currentRepoUrl}
+                analysisScope={analysisScope}
+                fallback={analysisFallback}
+              />
             </Suspense>
           </div>
         )}
@@ -784,7 +782,6 @@ function AppMain() {
           onSuccess={() => setHasUserKey(true)}
         />
       </Suspense>
-      <ToastContainer position="bottom-right" theme="dark" />
       <SpeedInsights />
     </div>
   );

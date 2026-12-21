@@ -1,12 +1,25 @@
-import { useState } from 'react';
-import axios from 'axios';
+import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../useI18n';
 
-function ShareAnalysis({ analysis, repoUrl }) {
+function ShareAnalysis({ analysis, repoUrl, analysisScope = null, fallback = false }) {
   const { t } = useI18n();
   const [state, setState] = useState('idle'); // idle | loading | success | error
   const [copied, setCopied] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const resetTimer = useRef(null);
+
+  useEffect(() => () => {
+    if (resetTimer.current) clearTimeout(resetTimer.current);
+  }, []);
+
+  const scheduleReset = (nextState) => {
+    if (resetTimer.current) clearTimeout(resetTimer.current);
+    resetTimer.current = setTimeout(() => {
+      setState(nextState);
+      setCopied(false);
+      setErrorMsg('');
+    }, nextState === 'success' ? 5000 : 3000);
+  };
 
   const handleShare = async () => {
     if (state === 'loading') return;
@@ -15,15 +28,27 @@ function ShareAnalysis({ analysis, repoUrl }) {
     setErrorMsg('');
 
     try {
-      const res = await axios.post('/api/share/save', {
-        repoUrl,
-        analysisResult: analysis,
-        summary: analysis.substring(0, 500),
-        strengths: '',
-        weaknesses: '',
+      const res = await fetch('/api/share/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          repoUrl,
+          analysisResult: analysis,
+          summary: analysis.substring(0, 500),
+          strengths: '',
+          weaknesses: '',
+          analysisScope,
+          fallback: Boolean(fallback),
+        }),
       });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const error = new Error(data.error || t('share.error'));
+        error.response = { status: res.status, data };
+        throw error;
+      }
 
-      const fullUrl = `${window.location.origin}/share/${res.data.id}`;
+      const fullUrl = `${window.location.origin}/share/${data.id}`;
       let didCopy = false;
 
       try {
@@ -35,20 +60,12 @@ function ShareAnalysis({ analysis, repoUrl }) {
 
       setCopied(didCopy);
       setState('success');
-
-      setTimeout(() => {
-        setState('idle');
-        setCopied(false);
-      }, 5000);
+      scheduleReset('idle');
     } catch (err) {
       const msg = err.response?.data?.error || t('share.error');
       setErrorMsg(msg);
       setState('error');
-
-      setTimeout(() => {
-        setState('idle');
-        setErrorMsg('');
-      }, 3000);
+      scheduleReset('idle');
     }
   };
 

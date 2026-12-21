@@ -1,5 +1,4 @@
 import { useState, useEffect, lazy, Suspense } from 'react';
-import axios from 'axios';
 import { useI18n } from '../useI18n';
 import { BRAND } from '../brand';
 
@@ -36,9 +35,11 @@ function SharedAnalysis({ shareId }) {
 
     const fetchAnalysis = async () => {
       try {
-        const res = await axios.get(`/api/share/${shareId}`);
+        const res = await fetch(`/api/share/${encodeURIComponent(shareId)}`);
+        if (!res.ok) throw new Error('Share not found');
+        const data = await res.json();
         if (!cancelled) {
-          setData(res.data);
+          setData(data);
           setLoading(false);
         }
       } catch {
@@ -117,6 +118,10 @@ function SharedAnalysis({ shareId }) {
   }
 
   // ---------- Success ----------
+  const repoName = String(data.repoUrl || "")
+    .replace(/^https?:\/\/(?:www\.)?github\.com\//i, "")
+    .replace(/\/+$/, "");
+
   return (
     <main className="min-h-screen bg-surface text-text">
       {/* Header */}
@@ -163,7 +168,7 @@ function SharedAnalysis({ shareId }) {
             fallback={Boolean(data.fallback)}
             loading={false}
             duration={0}
-            repoName={data.repoUrl}
+            repoName={repoName}
           />
         </Suspense>
       </header>

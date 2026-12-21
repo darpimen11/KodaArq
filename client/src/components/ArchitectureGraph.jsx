@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useI18n } from "../useI18n";
 import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
+import { getRepoTreePaths } from "../lib/githubClient";
 
 /**
  * ArchitectureGraph — Interactive SVG node graph that visualizes the project's
@@ -314,52 +315,14 @@ export default function ArchitectureGraph({ repoUrl, visible }) {
     fetchedUrlRef.current = repoUrl;
     queueMicrotask(() => setLoading(true));
 
-    const match = repoUrl.match(/github\.com\/([^/]+)\/([^/]+)/);
-    if (!match) {
-      queueMicrotask(() => setLoading(false));
-      return;
-    }
-    const [, owner, repo] = match;
-    const base = `https://api.github.com/repos/${owner}/${repo.replace(/\.git$/, "")}`;
-
-    // Try recursive tree first; fall back to top-level only for huge repos
-    fetch(`${base}/git/trees/HEAD?recursive=1`)
-      .then((r) => {
-        if (!r.ok) return Promise.reject(new Error("API error"));
-        return r.json().catch(() => null); // JSON parse can fail on truncated response
-      })
-      .then((data) => {
-        if (data?.tree && !data.truncated) {
-          const paths = data.tree
-            .filter((item) => item.type === "blob" || item.type === "tree")
-            .map((item) => item.path);
-          if (paths.length > 0) {
-            setAnimProgress(0);
-            setCollapsed(false);
-            setCollapseProgress(1);
-            setLayoutSeed(0);
-            setTree(paths);
-            return;
-          }
-        }
-        // Fallback: non-recursive (top-level only) for huge repos
-        return fetch(`${base}/git/trees/HEAD`)
-          .then((r) => r.ok ? r.json() : Promise.reject(new Error("API error")))
-          .then((fallback) => {
-            if (fallback?.tree) {
-              // For non-recursive, folders come as type "tree" — add a dummy child so buildTree creates them as folders
-              const paths = fallback.tree.map((item) =>
-                item.type === "tree" ? `${item.path}/_` : item.path
-              );
-              if (paths.length > 0) {
-                setAnimProgress(0);
-                setCollapsed(false);
-                setCollapseProgress(1);
-                setLayoutSeed(0);
-                setTree(paths);
-              }
-            }
-          });
+    getRepoTreePaths(repoUrl)
+      .then((paths) => {
+        if (!paths) return;
+        setAnimProgress(0);
+        setCollapsed(false);
+        setCollapseProgress(1);
+        setLayoutSeed(0);
+        setTree(paths);
       })
       .catch(() => {})
       .finally(() => setLoading(false));

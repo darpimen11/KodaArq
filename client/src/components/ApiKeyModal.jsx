@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useApiKeyManager } from "../hooks/useApiKeyManager";
 import { useI18n } from "../useI18n";
-import { toast } from "react-toastify";
 
 const FOCUSABLE_SELECTOR = [
   "a[href]",
@@ -16,6 +15,7 @@ export function ApiKeyModal({ isOpen, onClose, onSuccess }) {
   const [keyInput, setKeyInput] = useState("");
   const { saveApiKey, provider: storedProvider, isValidating, validationError } = useApiKeyManager();
   const [provider, setProvider] = useState(storedProvider || "gemini");
+  const [submitError, setSubmitError] = useState("");
   const { t } = useI18n();
   const dialogRef = useRef(null);
   const inputRef = useRef(null);
@@ -69,12 +69,12 @@ export function ApiKeyModal({ isOpen, onClose, onSuccess }) {
 
     const result = await saveApiKey(keyInput.trim(), provider);
     if (result.success) {
-      toast.success(t("apiKey.modal.success"));
+      setSubmitError("");
       setKeyInput("");
       onSuccess?.();
       onClose?.();
     } else {
-      toast.error(result.error || validationError || t("apiKey.modal.error"));
+      setSubmitError(result.error || validationError || t("apiKey.modal.error"));
     }
   };
 
@@ -210,6 +210,12 @@ export function ApiKeyModal({ isOpen, onClose, onSuccess }) {
                 </svg>
               </a>
             </div>
+
+            {submitError && (
+              <p role="alert" className="text-danger text-xs text-center">
+                {submitError}
+              </p>
+            )}
 
             <div className="flex gap-3">
               <button

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useI18n } from "../useI18n";
 import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
+import { getRepoLanguages } from "../lib/githubClient";
 
 // GitHub official language colors
 const LANG_COLORS = {
@@ -33,13 +34,9 @@ export default function LanguageRing({ repoUrl }) {
 
   useEffect(() => {
     if (!repoUrl) return undefined;
-    const match = repoUrl.match(/github\.com\/([^/]+)\/([^/]+)/);
-    if (!match) return undefined;
-    const [, owner, repo] = match;
     let cancelled = false;
 
-    fetch(`https://api.github.com/repos/${owner}/${repo.replace(/\.git$/, "")}/languages`)
-      .then((r) => r.ok ? r.json() : null)
+    getRepoLanguages(repoUrl)
       .then((data) => {
         if (!cancelled && data && Object.keys(data).length > 0) setLanguages(data);
       })

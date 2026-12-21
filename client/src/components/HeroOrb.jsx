@@ -7,39 +7,40 @@
 export default function HeroOrb() {
   return (
     <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
-      {/* Primary warm orb */}
+      {/* Primary warm orb — the radial gradient already fades to transparent;
+          avoiding a large CSS blur keeps paint cost low on mobile. */}
       <div
-        className="absolute rounded-full blur-[120px] opacity-[0.07]"
+        className="absolute rounded-full opacity-[0.07]"
         style={{
           width: "700px", height: "700px",
-          background: "radial-gradient(circle, #efb27f 0%, #a85a2a 30%, transparent 70%)",
+          background: "radial-gradient(circle, #efb27f 0%, #a85a2a 22%, transparent 68%)",
           top: "-250px", left: "50%", transform: "translateX(-50%)",
           animation: "orbFloat 10s ease-in-out infinite",
         }}
       />
       {/* Cyan accent orb */}
       <div
-        className="absolute rounded-full blur-[90px] opacity-[0.05]"
+        className="absolute rounded-full opacity-[0.05]"
         style={{
           width: "450px", height: "450px",
-          background: "radial-gradient(circle, #66d6c4 0%, transparent 70%)",
+          background: "radial-gradient(circle, #66d6c4 0%, transparent 68%)",
           bottom: "-120px", right: "-80px",
           animation: "orbFloat 12s ease-in-out infinite reverse",
         }}
       />
       {/* Soft bronze orb */}
       <div
-        className="absolute rounded-full blur-[70px] opacity-[0.04]"
+        className="absolute rounded-full opacity-[0.04]"
         style={{
           width: "350px", height: "350px",
-          background: "radial-gradient(circle, #a85a2a 0%, transparent 70%)",
+          background: "radial-gradient(circle, #a85a2a 0%, transparent 68%)",
           bottom: "80px", left: "-60px",
           animation: "orbFloat 14s ease-in-out infinite 3s",
         }}
       />
       {/* Floating particles — warm-tinted star field */}
       <div className="absolute inset-0" style={{ opacity: 0.25 }}>
-        {Array.from({ length: 24 }).map((_, i) => (
+        {Array.from({ length: 14 }).map((_, i) => (
           <div
             key={i}
             className="absolute rounded-full"

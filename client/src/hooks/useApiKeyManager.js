@@ -37,10 +37,8 @@ export function useApiKeyManager() {
           ApiKeyStorage.setValidated(true);
           setApiKey(key);
           setProvider(selectedProvider);
-          console.log('[api-key] saved successfully', { provider: selectedProvider });
           return { success: true };
-        } catch (storageError) {
-          console.log('[api-key] storage save failed', storageError);
+        } catch {
           setValidationError('Erro ao salvar a chave no navegador.');
           return { success: false, error: 'Storage error' };
         }
