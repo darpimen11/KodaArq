@@ -67,7 +67,7 @@ O RepoLens AI passou a chamar-se **KodaArq**. Mais do que uma mudança de nome, 
 
 ## Passos manuais pendentes
 
-- [ ] Renomear o repositório GitHub `darpimen11/RepoLens.AI` para `darpimen11/KodaArq` e atualizar o remote local.
+- [x] Renomear o repositório GitHub `darpimen11/RepoLens.AI` para `darpimen11/KodaArq` e atualizar o remote local.
 - [ ] Confirmar/ligar o domínio `https://kodaarq.vercel.app` no projeto Vercel (ou atualizar canonical/OG/JSON-LD, `robots.txt`, `sitemap.xml`, README e `KODAARQ_URL` do workflow se o domínio mudar).
 - [ ] Configurar variáveis na Vercel: `GEMINI_API_KEY`, opcional `OPENROUTER_API_KEY`, `GITHUB_TOKEN`, `KV_REST_API_URL`/`KV_REST_API_TOKEN` (ou `UPSTASH_REDIS_REST_*`), opcional `ALLOWED_ORIGINS`, `TRUST_PROXY`, `MAX_REQUESTS_PER_MINUTE`, `MAX_CONCURRENT_REQUESTS_PER_IP`, `AI_OUTAGE_WINDOW_MS`.
 - [ ] Ligar um store Upstash Redis/Vercel KV e validar `POST /api/share/save`, `GET /api/share/:id` e `GET /api/badge/owner/repo.svg`.
