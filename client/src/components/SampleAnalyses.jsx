@@ -10,15 +10,15 @@ export default function SampleAnalyses({ onSelect, activeSampleId = null, loadin
   const samples = listSampleSummaries(lang);
 
   return (
-    <section aria-labelledby="samples-title" className="max-w-3xl mx-auto mt-8 animate-fade-in">
-      <div className="mb-3">
-        <h2 id="samples-title" className="text-xs font-semibold uppercase tracking-[0.2em] text-ink">
+    <section aria-labelledby="samples-title" className="mt-6 pt-5 border-t border-line animate-fade-in" style={{ animationDelay: "260ms" }}>
+      <div className="mb-2.5">
+        <h2 id="samples-title" className="text-sm font-semibold text-ink">
           {t("samples.title")}
         </h2>
-        <p className="text-xs text-ink-muted mt-1.5 leading-relaxed">{t("samples.desc")}</p>
+        <p className="text-xs text-ink-muted mt-1 leading-relaxed">{t("samples.desc")}</p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-2.5 sm:gap-3 sm:grid-cols-2">
         {samples.map((sample) => {
           const isActive = activeSampleId === sample.id;
           const isLoading = loadingSampleId === sample.id;
@@ -30,22 +30,22 @@ export default function SampleAnalyses({ onSelect, activeSampleId = null, loadin
               disabled={Boolean(loadingSampleId)}
               aria-pressed={isActive}
               aria-label={t("samples.repoAria").replace("{repo}", sample.repoPath)}
-              className={`group text-left rounded-2xl border p-4 transition-colors cursor-pointer disabled:cursor-wait disabled:opacity-70 ${
+              className={`group text-left rounded-xl border p-3.5 sm:p-4 transition-[transform,border-color,background-color] duration-200 ease-out cursor-pointer disabled:cursor-wait disabled:opacity-70 ${
                 isActive
-                  ? "bg-soft border-struct/40"
-                  : "bg-surface border-line hover:border-line-strong hover:bg-elevated"
+                  ? "bg-soft border-struct/50"
+                  : "bg-surface border-line hover:border-struct/50 hover:bg-elevated hover:-translate-y-0.5"
               }`}
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-ink font-mono truncate">{sample.repoPath}</p>
-                  <p className="text-[10px] uppercase tracking-[0.16em] text-ink-muted mt-1">
+                  <p className="text-base font-semibold text-ink font-mono truncate">{sample.repoPath}</p>
+                  <p className="text-xs text-ink-muted mt-1 leading-snug">
                     {sample.tagline}
                   </p>
                 </div>
                 <span
-                  className={`shrink-0 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold ${
-                    isActive ? "badge-status badge-struct" : "chip"
+                  className={`shrink-0 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                    isActive ? "badge-status badge-struct" : "chip group-hover:border-struct/50 group-hover:text-struct"
                   }`}
                 >
                   {isLoading ? (
@@ -62,7 +62,7 @@ export default function SampleAnalyses({ onSelect, activeSampleId = null, loadin
                   )}
                 </span>
               </div>
-              <p className="text-xs text-ink-muted leading-relaxed mt-3">{sample.summary}</p>
+              <p className="text-xs text-ink-muted leading-relaxed mt-2.5">{sample.summary}</p>
             </button>
           );
         })}

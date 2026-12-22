@@ -20,6 +20,7 @@ export function listSampleSummaries(lang = "en") {
     snapshotDate: sample.snapshotDate,
     tagline: sample.tagline[normalizedLang],
     summary: sample.summary[normalizedLang],
+    excerpt: sample.excerpt?.[normalizedLang] || [],
   }));
 }
 

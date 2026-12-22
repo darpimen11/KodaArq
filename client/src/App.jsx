@@ -14,8 +14,10 @@ import { getRepoMetadata, validateRepoBeforeAnalysis } from "./lib/githubClient"
 import { StorageSync } from "./lib/apiKeyStorage";
 import { API_CONFIG } from "./constants/config";
 import { BRAND, STORAGE } from "./brand";
-import { loadSampleAnalysis } from "./lib/sampleAnalyses";
+import { loadSampleAnalysis, listSampleSummaries } from "./lib/sampleAnalyses";
+import { normalizeRepoInput } from "./lib/repoUrl";
 import { usePrefersReducedMotion } from "./hooks/usePrefersReducedMotion";
+import { useTheme } from "./hooks/useTheme";
 
 // Lazy-loaded heavy components
 const ArchitectureGraph = lazy(() => import("./components/ArchitectureGraph"));
@@ -75,14 +77,123 @@ function persistServiceUnavailable(state) {
   }
 }
 
+function renderExcerptInline(text) {
+  if (typeof text !== "string") return text;
+  const parts = text.split(/(`[^`]+`)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith("`") && part.endsWith("`")) {
+      return (
+        <code key={i} className="px-1 py-0.5 rounded bg-subtle border border-line text-link text-xs font-mono break-words">
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return part;
+  });
+}
+
+function QuotaLine({ onOpenKey }) {
+  const { hasUserKey, remainingRequests, hasReachedLimit } = useUsageTracker();
+  const { t } = useI18n();
+
+  if (hasUserKey) {
+    return (
+      <p className="mt-3 text-sm text-ink-secondary flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="w-1.5 h-1.5 rounded-full bg-ok" aria-hidden="true" />
+          {t("form.quota.usingKey")}
+        </span>
+        <span className="text-ink-muted" aria-hidden="true">·</span>
+        <button
+          type="button"
+          onClick={onOpenKey}
+          className="text-link font-medium hover:underline underline-offset-4 transition-colors cursor-pointer"
+        >
+          {t("form.quota.manageKey")}
+        </button>
+      </p>
+    );
+  }
+
+  if (hasReachedLimit) {
+    return (
+      <div className="mt-3">
+        <p className="text-sm font-medium text-warn">{t("form.quota.exhausted")}</p>
+        <p className="mt-1 text-xs text-ink-muted leading-relaxed">{t("form.quota.storageNote")}</p>
+        <button
+          type="button"
+          onClick={onOpenKey}
+          className="mt-2 text-sm font-medium text-link hover:underline underline-offset-4 transition-colors cursor-pointer"
+        >
+          {t("form.quota.addKey")} →
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <p className="mt-3 text-xs sm:text-sm text-ink-secondary">
+      {remainingRequests === 1
+        ? t("form.quota.freeOne")
+        : t("form.quota.free").replace("{count}", String(remainingRequests))}
+      <span className="text-ink-muted" aria-hidden="true"> · </span>
+      <button
+        type="button"
+        onClick={onOpenKey}
+        className="text-link font-medium hover:underline underline-offset-4 transition-colors cursor-pointer"
+      >
+        {t("form.quota.useKey")}
+      </button>
+    </p>
+  );
+}
+
+function ExampleReportCard({ onOpen }) {
+  const { t, lang } = useI18n();
+  const example = listSampleSummaries(lang)[0];
+  if (!example) return null;
+
+  return (
+    <div className="panel rounded-xl p-4 sm:p-5">
+      <div className="flex items-center justify-between gap-3 mb-3">
+        <span className="badge-status badge-struct rounded-lg px-2.5 py-1 text-xs font-semibold">
+          {t("hero.example.label")}
+        </span>
+        <span className="font-mono text-xs text-ink-muted truncate">{example.repoPath}</span>
+      </div>
+      <p className="text-xs font-medium text-ink-muted mb-2.5">{t("hero.example.title")}</p>
+      <div className="space-y-2.5 border-l-2 border-struct/40 pl-3">
+        {example.excerpt.map((line, index) => (
+          <p key={index} className="text-xs sm:text-sm text-ink-secondary leading-relaxed line-clamp-4">
+            {renderExcerptInline(line)}
+          </p>
+        ))}
+      </div>
+      <div className="mt-4 pt-3 border-t border-line flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs text-ink-muted">{t("hero.example.files")}</span>
+        <button
+          type="button"
+          onClick={onOpen}
+          className="text-xs sm:text-sm font-medium text-link hover:underline underline-offset-4 transition-colors cursor-pointer"
+        >
+          {t("hero.example.open")} →
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function AppMain() {
   const [analysis, setAnalysis] = useState("");
   const [analysisScope, setAnalysisScope] = useState(null);
   const [analysisFallback, setAnalysisFallback] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [loadingStage, setLoadingStage] = useState("");
   const [error, setError] = useState("");
+  const [errorKind, setErrorKind] = useState(null);
   const [repoErrorType, setRepoErrorType] = useState(null);
   const [currentRepoUrl, setCurrentRepoUrl] = useState("");
+  const [repoInput, setRepoInput] = useState("");
   const [duration, setDuration] = useState(0);
   const [history, setHistory] = useState(loadHistory);
   const [analysisLang, setAnalysisLang] = useState("");
@@ -96,9 +207,12 @@ function AppMain() {
   const [activeSampleId, setActiveSampleId] = useState(null);
   const [loadingSampleId, setLoadingSampleId] = useState(null);
   const [sampleDate, setSampleDate] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
   const fetchedRepoRef = useRef("");
   const sampleRequestRef = useRef(0);
+  const mobileNavRef = useRef(null);
   const { t, lang, toggleLang } = useI18n();
+  const { theme, toggleTheme } = useTheme();
   const { canMakeRequest, incrementUsage, hasUserKey, setHasUserKey } = useUsageTracker();
   const prefersReducedMotion = usePrefersReducedMotion();
 
@@ -110,16 +224,6 @@ function AppMain() {
   const ownerName = repoParts?.[1] || "";
   const repoShortName = repoParts?.[2]?.replace(/\.git$/i, "") || "";
   const defaultBranch = sharedRepoData?.default_branch || analysisVisuals?.repoData?.default_branch || "";
-  const heroStats = [
-    { value: "6", label: t("hero.stat.sections") },
-    { value: "8", label: t("hero.stat.files") },
-    { value: "SVG", label: t("hero.stat.svg") },
-  ];
-  const heroSignals = [
-    t("hero.signal.architecture"),
-    t("hero.signal.stack"),
-    t("hero.signal.health"),
-  ];
 
   useEffect(() => {
     try {
@@ -218,6 +322,7 @@ function AppMain() {
     sampleRequestRef.current = requestId;
     setLoadingSampleId(sampleId);
     setError("");
+    setErrorKind(null);
     setRepoErrorType(null);
     setPendingRepoValidation(null);
     try {
@@ -226,6 +331,7 @@ function AppMain() {
       setActiveSampleId(sample.id);
       setLoadingSampleId(null);
       setLoading(false);
+      setLoadingStage("");
       setDuration(0);
       setLastFromCache(false);
       setCacheAgeHours(null);
@@ -282,6 +388,7 @@ function AppMain() {
     setSampleDate("");
     fetchedRepoRef.current = "";
     setError("");
+    setErrorKind(null);
     setRepoErrorType(null);
     setDuration(0);
     setLastFromCache(false);
@@ -291,20 +398,14 @@ function AppMain() {
     }
 
     const start = Date.now();
+    setLoading(true);
+    setLoadingStage("checking");
 
     try {
       const validation = options.prevalidated || await validateRepoBeforeAnalysis(repoUrl);
       if (!validation.canProceed) {
         setRepoErrorType(validation.error || "API_ERROR");
-        const messageByType = {
-          INVALID_FORMAT: t("repo.validation.invalidFormat"),
-          NOT_FOUND: t("repo.validation.notFound"),
-          NETWORK_ERROR: t("repo.validation.network"),
-          FORBIDDEN: t("repo.validation.forbidden"),
-          PRIVATE: t("repo.validation.private"),
-          EMPTY: t("repo.validation.empty"),
-        };
-        throw new Error(messageByType[validation.error] || t("repo.validation.generic"));
+        return;
       }
 
       if (!options.confirmed) {
@@ -315,9 +416,11 @@ function AppMain() {
       const normalizedRepoUrl = validation.repoUrl;
       setCurrentRepoUrl(normalizedRepoUrl);
       setPendingRepoValidation(null);
-      setLoading(true);
 
-      const result = await analyzeRepository(normalizedRepoUrl, lang, options);
+      const result = await analyzeRepository(normalizedRepoUrl, lang, {
+        ...options,
+        onStage: (stage) => setLoadingStage(stage),
+      });
       const elapsed = Date.now() - start;
       setDuration(elapsed);
       setAnalysis(result.analysis);
@@ -356,14 +459,16 @@ function AppMain() {
       }, 300);
     } catch (err) {
       setDuration(Date.now() - start);
-      
+
       // Handle Axios vs Fetch errors
       const backendError = err.response?.data || (err.message && { error: err.message });
+      const status = err.response?.status || err.status;
 
       if (backendError?.code === "AI_TEMPORARILY_UNAVAILABLE") {
         const outage = backendError?.serviceUnavailable || null;
         setServiceUnavailable(outage);
         persistServiceUnavailable(outage);
+        setErrorKind("apiLimit");
         setError([backendError.error, backendError.message, backendError.hint].filter(Boolean).join("\n"));
         return;
       }
@@ -373,14 +478,36 @@ function AppMain() {
       let details = backendError?.details || "";
       if (typeof details === "object") details = JSON.stringify(details);
       const hint = backendError?.hint ? `\n${backendError.hint}` : "";
-      setError(`${message}${details ? "\n" + details : ""}${hint}`);
+      const fullMessage = `${message}${details ? "\n" + details : ""}${hint}`;
+      const lower = fullMessage.toLowerCase();
+
+      let kind = "generic";
+      if (
+        status === 429 || status === 503 ||
+        lower.includes("quota") || lower.includes("rate limit") ||
+        lower.includes("limit reached") || backendError?.code === "RATE_LIMITED"
+      ) {
+        kind = "apiLimit";
+      } else if (
+        err instanceof TypeError ||
+        lower.includes("failed to fetch") || lower.includes("network") || lower.includes("fetch failed")
+      ) {
+        kind = "network";
+      } else if (backendError?.code === "INVALID_REPOSITORY_URL") {
+        kind = "invalid";
+      }
+
+      setErrorKind(kind);
+      setError(fullMessage);
     } finally {
       setLoading(false);
+      setLoadingStage("");
     }
   };
 
   const handleHistoryClick = (url) => {
     if (serviceDisabled) return;
+    setRepoInput(url);
     handleAnalyze(url);
   };
 
@@ -393,6 +520,32 @@ function AppMain() {
     setHistory([]);
   };
 
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    const onPointerDown = (event) => {
+      if (mobileNavRef.current && !mobileNavRef.current.contains(event.target)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [menuOpen]);
+
+  const errorMeta = errorKind === "apiLimit"
+    ? { title: t("error.apiLimit.title"), desc: t("error.apiLimit.desc") }
+    : errorKind === "network"
+      ? { title: t("error.network.title"), desc: t("error.network.desc") }
+      : errorKind === "invalid"
+        ? { title: t("error.invalid.title"), desc: t("error.invalid.desc") }
+        : { title: t("error.title"), desc: "" };
+
   return (
     <div className="min-h-screen bg-canvas">
       {loading && <div className="brand-progress" aria-hidden="true" />}
@@ -403,10 +556,10 @@ function AppMain() {
       </a>
 
       {/* Topbar */}
-      <header className="h-12 border-b border-line bg-surface sticky top-0 z-50" role="banner">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-full flex items-center gap-3">
+      <header className="safe-top border-b border-line bg-surface sticky top-0 z-50" role="banner">
+        <div className="safe-x max-w-6xl mx-auto h-12 flex items-center gap-1.5">
           {/* Logo */}
-          <a href="/" className="flex items-center gap-2.5 shrink-0" aria-label={BRAND.name}>
+          <a href="/" className="flex items-center gap-1.5 shrink-0 min-h-11" aria-label={BRAND.name}>
             <picture>
               <source srcSet="/logo-k.webp" type="image/webp" />
               <img src="/logo-k.png" alt="" width="30" height="30" className="h-[30px] w-[30px] object-contain" />
@@ -422,23 +575,16 @@ function AppMain() {
               <span className="text-line-strong" aria-hidden="true">/</span>
               <span className="text-ink font-semibold truncate max-w-[160px]">{repoShortName}</span>
               {defaultBranch && (
-                <span className="ml-2 chip rounded-md px-2 py-0.5 font-mono text-[10px] text-ink-muted">{defaultBranch}</span>
+                <span className="ml-2 chip rounded-md px-2 py-0.5 font-mono text-xs text-ink-muted">{defaultBranch}</span>
               )}
             </div>
           )}
 
-          <nav className="ml-auto flex items-center gap-1.5" aria-label={t("nav.label")}>
-            <Suspense fallback={<div className="w-24 h-8 bg-elevated rounded-full animate-pulse" />}>
+          {/* Desktop navigation */}
+          <nav className="ml-auto hidden md:flex items-center gap-1.5" aria-label={t("nav.label")}>
+            <Suspense fallback={<div className="w-20 h-6 bg-elevated rounded-full animate-pulse" />}>
               <UsageIndicator />
             </Suspense>
-            <button
-              type="button"
-              onClick={() => setShowApiKeyModal(true)}
-              className="hidden md:inline-flex btn-secondary px-3 text-[11px]"
-            >
-              <span aria-hidden="true">🔑</span> {t("apiKey.cta.use")}
-            </button>
-            {/* Language Toggle */}
             <button
               type="button"
               onClick={toggleLang}
@@ -446,7 +592,7 @@ function AppMain() {
               title={lang === "en" ? t("lang.switchToPt") : t("lang.switchToEn")}
               aria-label={lang === "en" ? `EN — ${t("lang.ariaSwitchToPt")}` : `PT — ${t("lang.ariaSwitchToEn")}`}
             >
-              <span className="text-[10px] font-bold" aria-hidden="true">{lang === "en" ? "EN" : "PT"}</span>
+              <span className="text-xs font-bold" aria-hidden="true">{lang === "en" ? "EN" : "PT"}</span>
             </button>
             <ThemeToggle />
             <a
@@ -474,107 +620,165 @@ function AppMain() {
               </svg>
             </a>
           </nav>
+
+          {/* Mobile navigation: quota badge + menu */}
+          <div ref={mobileNavRef} className="ml-auto md:hidden flex items-center gap-1 relative">
+            <Suspense fallback={<div className="w-20 h-6 bg-elevated rounded-full animate-pulse" />}>
+              <UsageIndicator />
+            </Suspense>
+            <button
+              type="button"
+              onClick={() => setMenuOpen((open) => !open)}
+              className="icon-button cursor-pointer"
+              aria-label={menuOpen ? t("menu.close") : t("menu.open")}
+              aria-expanded={menuOpen}
+              aria-controls="mobile-menu"
+            >
+              {menuOpen ? (
+                <svg className="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              ) : (
+                <svg className="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 7h16M4 12h16M4 17h16" />
+                </svg>
+              )}
+            </button>
+
+            {menuOpen && (
+              <div
+                id="mobile-menu"
+                role="menu"
+                aria-label={t("menu.label")}
+                className="absolute right-0 top-full mt-1 w-60 max-w-[calc(100vw-2rem)] panel rounded-xl p-1.5 z-50"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => { toggleLang(); setMenuOpen(false); }}
+                  className="w-full min-h-11 px-3 rounded-lg flex items-center justify-between gap-2 text-sm text-ink-secondary hover:text-ink hover:bg-subtle transition-colors cursor-pointer"
+                >
+                  <span>{t("menu.language")}</span>
+                  <span className="text-xs font-mono text-ink-muted">{lang === "en" ? "EN" : "PT"}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => { toggleTheme(); setMenuOpen(false); }}
+                  className="w-full min-h-11 px-3 rounded-lg flex items-center justify-between gap-2 text-sm text-ink-secondary hover:text-ink hover:bg-subtle transition-colors cursor-pointer"
+                >
+                  <span>{t("menu.theme")}</span>
+                  <span className="text-xs text-ink-muted">{theme === "dark" ? t("menu.themeDark") : t("menu.themeLight")}</span>
+                </button>
+                <div className="my-1 h-px bg-line" aria-hidden="true" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => { setMenuOpen(false); setShowApiKeyModal(true); }}
+                  className="w-full min-h-11 px-3 rounded-lg flex items-center gap-2 text-sm text-ink-secondary hover:text-ink hover:bg-subtle transition-colors cursor-pointer"
+                >
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                  </svg>
+                  <span>{t("menu.useKey")}</span>
+                </button>
+                <div className="my-1 h-px bg-line" aria-hidden="true" />
+                <a
+                  role="menuitem"
+                  href={BRAND.author.linkedin}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setMenuOpen(false)}
+                  className="w-full min-h-11 px-3 rounded-lg flex items-center gap-2 text-sm text-ink-secondary hover:text-ink hover:bg-subtle transition-colors"
+                >
+                  <svg className="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" />
+                  </svg>
+                  <span>{t("menu.linkedin")}</span>
+                </a>
+                <a
+                  role="menuitem"
+                  href={BRAND.repoUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setMenuOpen(false)}
+                  className="w-full min-h-11 px-3 rounded-lg flex items-center gap-2 text-sm text-ink-secondary hover:text-ink hover:bg-subtle transition-colors"
+                >
+                  <svg className="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z" />
+                  </svg>
+                  <span>{t("menu.github")}</span>
+                </a>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
       {/* Hero Section */}
-      <main id="main-content" className="max-w-6xl mx-auto px-4 sm:px-6 relative" role="main">
-        <section className="py-12 sm:py-18 lg:py-22 relative">
-          <div className="hero-glow absolute inset-0 pointer-events-none -mx-4 sm:-mx-6" aria-hidden="true" />
+      <main id="main-content" className="safe-x max-w-6xl mx-auto relative" role="main">
+        <section className="pt-5 sm:pt-7 pb-6 relative">
           <HeroOrb />
-          <div className="accent-orbit top-14 left-[10%] w-36 h-36 bg-brand/10" />
-          <div className="accent-orbit right-[6%] top-40 w-44 h-44 bg-struct/10" />
+          <div className="hero-glow absolute inset-0 pointer-events-none -mx-4 sm:-mx-6" aria-hidden="true" />
 
-          <div className="grid lg:grid-cols-[1.1fr_0.9fr] gap-10 xl:gap-14 items-start">
-            <div className="relative z-10">
-              <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full badge-status badge-struct text-xs font-medium mb-8 animate-fade-in">
-                <span className="relative flex h-2 w-2">
+          <div className="grid lg:grid-cols-[1.05fr_0.95fr] gap-6 lg:gap-10 items-start relative z-10">
+            <div className="min-w-0">
+              <div className="animate-fade-in inline-flex items-center gap-2 px-3 py-1 rounded-full badge-status badge-struct text-xs font-medium mb-3">
+                <span className="relative flex h-1.5 w-1.5">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-struct opacity-60"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-struct"></span>
+                  <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-struct"></span>
                 </span>
                 {t("header.badge")}
               </div>
 
-              <p className="text-[11px] uppercase tracking-[0.32em] text-ink-muted mb-5 eyebrow-line">
-                {t("hero.eyebrow")}
-              </p>
-              <h2 className="font-display text-[2.8rem] sm:text-[4.6rem] lg:text-[5.6rem] font-semibold text-ink leading-[0.95] mb-6 tracking-[-0.03em]">
-                {t("hero.title1")}
-                <br />
+              <h2
+                className="animate-fade-in font-display font-semibold text-ink leading-[1.08] tracking-[-0.02em] mb-3 text-balance"
+                style={{ fontSize: "clamp(1.9375rem, 8vw, 3.5rem)", animationDelay: "60ms" }}
+              >
+                {t("hero.title1")}{" "}
                 <span className="text-link">
                   {t("hero.title2")}
                 </span>
               </h2>
-              <p className="text-ink-muted max-w-2xl mb-10 text-base sm:text-lg leading-relaxed">
+              <p className="animate-fade-in text-ink-secondary max-w-xl mb-4 text-base leading-relaxed" style={{ animationDelay: "120ms" }}>
                 {t("hero.desc")}
               </p>
 
-              <div className="flex flex-wrap gap-3 mb-10">
-                {heroSignals.map((signal) => (
-                  <span key={signal} className="chip rounded-full px-3.5 py-2 text-[11px] uppercase tracking-[0.2em] text-ink-muted">
-                    <span className="w-1.5 h-1.5 rounded-full bg-struct" aria-hidden="true" />
-                    {signal}
-                  </span>
-                ))}
-              </div>
-
               {serviceDisabled && (
-            <div role="status" aria-live="polite" className="animate-fade-in max-w-2xl mb-5 p-4 rounded-2xl bg-subtle border border-warn/25 text-left">
-              <div className="flex items-start gap-3">
-                <svg className="w-5 h-5 shrink-0 mt-0.5 text-warn" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 8v4m0 4h.01M4.93 19h14.14c1.54 0 2.502-1.667 1.732-2.5L13.732 4.5c-.77-.833-2.694-.833-3.464 0L3.198 16.5c-.77.833.192 2.5 1.732 2.5z" />
-                </svg>
-                <div>
-                  <p className="text-sm font-semibold text-ink">{t("service.title")}</p>
-                  <p className="text-sm text-ink-muted mt-1">
-                    {t("service.description")}
-                  </p>
-                  <p className="text-xs text-ink-muted mt-2">
-                    {serviceUnavailable?.placeholder || t("service.placeholder")}
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-
-              <Suspense fallback={null}>
-                <ApiKeySettings />
-              </Suspense>
-              
-              {!hasUserKey && (
-                <div className="animate-fade-in max-w-3xl mx-auto mb-8 p-5 rounded-2xl bg-subtle border border-line text-center">
-                   <p className="text-sm text-ink-muted leading-relaxed">
-                     <span aria-hidden="true">⚡ </span>{t("apiKey.banner.info")}
-                     <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" className="ml-2 text-link hover:underline underline-offset-4 font-medium transition-all">
-                        {t("apiKey.banner.link")} <span aria-hidden="true">→</span>
-                     </a>
-                   </p>
+                <div role="status" aria-live="polite" className="animate-fade-in max-w-xl mb-4 p-3.5 rounded-xl bg-subtle border border-warn/25 text-left">
+                  <div className="flex items-start gap-3">
+                    <svg className="w-5 h-5 shrink-0 mt-0.5 text-warn" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 8v4m0 4h.01M4.93 19h14.14c1.54 0 2.502-1.667 1.732-2.5L13.732 4.5c-.77-.833-2.694-.833-3.464 0L3.198 16.5c-.77.833.192 2.5 1.732 2.5z" />
+                    </svg>
+                    <div>
+                      <p className="text-sm font-semibold text-ink">{t("service.title")}</p>
+                      <p className="text-sm text-ink-secondary mt-0.5">
+                        {t("service.description")}
+                      </p>
+                      <p className="text-xs text-ink-muted mt-1">
+                        {serviceUnavailable?.placeholder || t("service.placeholder")}
+                      </p>
+                    </div>
+                  </div>
                 </div>
               )}
 
-              <div className="flex justify-center mb-6">
-                <button
-                  type="button"
-                  onClick={() => setShowApiKeyModal(true)}
-                  className="btn-secondary cursor-pointer"
-                >
-                  <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                  </svg>
-                  {hasUserKey
-                    ? t("apiKey.cta.update")
-                    : t("apiKey.cta.use")}
-                </button>
-              </div>
-
               <RepoForm
+                value={repoInput}
+                onChange={setRepoInput}
                 onAnalyze={handleAnalyze}
                 loading={loading}
                 disabled={serviceDisabled}
                 disabledPlaceholder={serviceUnavailable?.placeholder || t("service.placeholder")}
                 disabledReason={t("service.description")}
               />
+
+              <QuotaLine onOpenKey={() => setShowApiKeyModal(true)} />
+
+              <Suspense fallback={null}>
+                <ApiKeySettings />
+              </Suspense>
 
               <SampleAnalyses
                 onSelect={handleSelectSample}
@@ -583,11 +787,11 @@ function AppMain() {
               />
 
               {pendingRepoValidation?.repoData && (
-                <div className="animate-fade-in mt-5 max-w-3xl mx-auto p-5 rounded-2xl panel-subtle">
-                  <p className="text-xs uppercase tracking-[0.2em] text-ink-muted mb-3">
+                <div className="animate-fade-in mt-4 p-4 rounded-xl panel-subtle">
+                  <p className="text-xs font-semibold text-ink-muted mb-2">
                     {t("preview.title")}
                   </p>
-                  <dl className="space-y-1.5 text-sm text-ink-muted">
+                  <dl className="space-y-1 text-sm text-ink-secondary">
                     <div className="flex flex-wrap gap-x-1.5">
                       <dt className="text-ink font-semibold">{t("preview.name")}</dt>
                       <dd>{pendingRepoValidation.repoData.full_name}</dd>
@@ -609,7 +813,7 @@ function AppMain() {
                       <dd>{new Date(pendingRepoValidation.repoData.updated_at).toLocaleString(lang === "pt" ? "pt-BR" : "en")}</dd>
                     </div>
                   </dl>
-                  <div className="mt-4 flex flex-wrap gap-2">
+                  <div className="mt-3 flex flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={() => handleAnalyze(pendingRepoValidation.repoPath, { confirmed: true, prevalidated: pendingRepoValidation, keepPending: true })}
@@ -629,91 +833,33 @@ function AppMain() {
               )}
             </div>
 
-            <div className="relative animate-fade-in-scale" style={{ animationDelay: '220ms' }}>
-              <div className="hero-card rounded-[2rem] p-6 sm:p-7 editorial-grid overflow-hidden">
-                <div className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundImage: "var(--progress-gradient)" }} aria-hidden="true" />
-                <div className="flex items-center justify-between mb-8">
-                  <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full chip text-[10px] uppercase tracking-[0.26em] text-struct">
-                    {t("hero.panel.live")}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-3 gap-3 mb-6">
-                  {heroStats.map((item) => (
-                    <div key={item.label} className="rounded-[1.3rem] bg-subtle border border-line px-4 py-4">
-                      <p className="text-xl sm:text-2xl font-bold text-ink mb-1 tabular-nums">{item.value}</p>
-                      <p className="text-[10px] uppercase tracking-[0.18em] text-ink-muted">{item.label}</p>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="rounded-[1.5rem] bg-subtle border border-line p-4 sm:p-5 mb-4">
-                  <div className="flex items-center justify-between mb-4">
-                    <span className="text-[10px] uppercase tracking-[0.3em] text-ink-muted">
-                      {t("hero.panel.title")}
-                    </span>
-                    <span className="text-[10px] px-2 py-1 rounded-full badge-status badge-struct uppercase tracking-[0.18em]">
-                      {t("hero.panel.badge")}
-                    </span>
-                  </div>
-                  <div className="space-y-3">
-                    {[
-                      t("hero.panel.line1"),
-                      t("hero.panel.line2"),
-                      t("hero.panel.line3"),
-                    ].map((line, index) => (
-                      <div key={line} className="flex items-center gap-3">
-                        <span className={`w-2 h-2 rounded-full ${index === 0 ? "bg-struct" : index === 1 ? "bg-link" : "bg-ok"}`} aria-hidden="true" />
-                        <span className="text-sm text-ink-secondary">{line}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="grid sm:grid-cols-2 gap-3">
-                  <div className="rounded-[1.4rem] bg-subtle border border-line p-4">
-                    <p className="text-[10px] uppercase tracking-[0.26em] text-ink-muted mb-2">
-                      {t("hero.panel.experienceTitle")}
-                    </p>
-                    <p className="text-sm text-ink-muted leading-relaxed">
-                      {t("hero.panel.experienceDesc")}
-                    </p>
-                  </div>
-                  <div className="rounded-[1.4rem] bg-subtle border border-line p-4">
-                    <p className="text-[10px] uppercase tracking-[0.26em] text-ink-muted mb-2">
-                      {t("hero.panel.signatureTitle")}
-                    </p>
-                    <p className="text-sm text-ink-muted leading-relaxed">
-                      {t("hero.panel.signatureDesc")}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <aside className="animate-fade-in min-w-0" style={{ animationDelay: "240ms" }}>
+              <ExampleReportCard onOpen={() => handleSelectSample(listSampleSummaries(lang)[0]?.id)} />
+            </aside>
           </div>
 
           {/* Recent History */}
           {history.length > 0 && !loading && !analysis && (
-            <div className="animate-fade-in mt-12 max-w-4xl" style={{ animationDelay: '400ms' }}>
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-[10px] text-ink-muted uppercase tracking-[0.26em] font-medium">{t("history.title")}</span>
+            <div className="animate-fade-in mt-6 max-w-4xl">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs text-ink-muted font-medium">{t("history.title")}</span>
                 <button
                   type="button"
                   onClick={clearHistory}
-                  className="min-h-11 px-2 text-[10px] text-ink-muted hover:text-danger transition-colors cursor-pointer"
+                  className="min-h-11 px-2 text-xs text-ink-muted hover:text-danger transition-colors cursor-pointer"
                 >
                   {t("history.clear")}
                 </button>
               </div>
-              <div className="flex flex-wrap gap-3">
+              <div className="flex flex-wrap gap-2">
                 {history.slice(0, 5).map((item) => (
                   <button
                     type="button"
                     key={item.url}
                     onClick={() => handleHistoryClick(item.url)}
-                    className="chip min-h-11 rounded-xl px-4 py-3 text-xs text-ink-muted hover:text-ink hover:border-line-strong transition-all cursor-pointer group"
+                    className="chip min-h-11 rounded-lg px-3 py-2 text-xs text-ink-secondary hover:text-ink hover:border-line-strong transition-colors cursor-pointer"
                   >
-                    <svg className="w-3.5 h-3.5 text-ink-muted group-hover:text-link transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <svg className="w-3.5 h-3.5 text-ink-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
                     <span className="font-medium">{item.name}</span>
@@ -731,24 +877,48 @@ function AppMain() {
             onRetry={() => {
               setRepoErrorType(null);
               setError("");
+              setErrorKind(null);
             }}
             onUseExample={(repo) => {
               setRepoErrorType(null);
               setError("");
+              setErrorKind(null);
+              setRepoInput(repo);
               handleAnalyze(repo);
             }}
           />
         )}
 
         {error && !repoErrorType && (
-          <div role="alert" aria-live="assertive" className="animate-fade-in max-w-3xl mx-auto mb-8 p-4 rounded-2xl bg-subtle border border-danger/25 text-sm">
+          <div role="alert" aria-live="assertive" className="animate-fade-in max-w-3xl mx-auto mb-8 p-4 rounded-xl bg-subtle border border-danger/30 text-sm">
             <div className="flex items-start gap-3">
               <svg className="w-5 h-5 shrink-0 mt-0.5 text-danger" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4.5c-.77-.833-2.694-.833-3.464 0L3.34 16.5c-.77.833.192 2.5 1.732 2.5z" />
               </svg>
-              <div>
-                <p className="font-semibold mb-1 text-danger">{t("error.title")}</p>
-                <p className="whitespace-pre-wrap text-ink-secondary">{error}</p>
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-danger">{errorMeta.title}</p>
+                {errorMeta.desc && <p className="text-ink-secondary mt-1 text-sm">{errorMeta.desc}</p>}
+                <p className="whitespace-pre-wrap text-ink-secondary mt-2 text-sm">{error}</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {errorKind === "apiLimit" && !hasUserKey && (
+                    <button
+                      type="button"
+                      onClick={() => setShowApiKeyModal(true)}
+                      className="btn-primary text-xs"
+                    >
+                      {t("error.useKey")}
+                    </button>
+                  )}
+                  {(errorKind === "network" || errorKind === "invalid" || errorKind === "generic") && normalizeRepoInput(repoInput).valid && (
+                    <button
+                      type="button"
+                      onClick={() => handleAnalyze(repoInput)}
+                      className="btn-secondary"
+                    >
+                      {t("error.retry")}
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           </div>
@@ -783,7 +953,7 @@ function AppMain() {
         {analysis && activeSampleId && !loading && (
           <div className="max-w-4xl lg:max-w-5xl mx-auto mb-4 animate-fade-in">
             <div role="status" className="flex flex-wrap items-center gap-3 px-4 py-3 rounded-xl bg-subtle border border-line text-sm">
-              <span className="badge-status badge-struct inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-semibold">
+              <span className="badge-status badge-struct inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold">
                 {t("samples.badge")}
               </span>
               <span className="text-ink-secondary text-xs flex-1 min-w-[200px]">
@@ -852,7 +1022,7 @@ function AppMain() {
         {analysis && lastFromCache && (
           <div className="max-w-4xl lg:max-w-5xl mx-auto mb-4 animate-fade-in">
             <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-subtle border border-line text-sm">
-              <span className="text-xs text-struct"><span aria-hidden="true">⚡ </span>{t("analysis.cache.badge")}</span>
+              <span className="text-xs text-struct">{t("analysis.cache.badge")}</span>
               <span className="text-ink-muted text-xs flex-1">
                 {cacheAgeHours !== null
                   ? `${t("analysis.cache.desc")} ${t("analysis.cache.hoursAgo").replace("{hours}", String(Math.max(0, Math.floor(cacheAgeHours))))}`
@@ -883,48 +1053,50 @@ function AppMain() {
           </div>
         )}
         <Suspense fallback={<div className="max-w-3xl mx-auto space-y-4"><div className="skeleton h-48 rounded-2xl" /><div className="skeleton h-48 rounded-2xl" /></div>}>
-          <AnalysisResult analysis={analysis} analysisScope={analysisScope} fallback={analysisFallback} loading={loading} duration={duration} repoName={repoName} sampleDate={activeSampleId ? sampleDate : ""} />
+          <AnalysisResult
+            analysis={analysis}
+            analysisScope={analysisScope}
+            fallback={analysisFallback}
+            loading={loading}
+            loadingStage={loadingStage}
+            duration={duration}
+            repoName={repoName}
+            sampleDate={activeSampleId ? sampleDate : ""}
+          />
         </Suspense>
 
       </main>
 
       {/* Footer */}
-      <footer className="relative border-t border-line mt-24" role="contentinfo">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-14">
-          <div className="flex flex-col items-center gap-5 panel rounded-[1.9rem] px-6 py-10">
-            {/* Logo */}
-            <div className="flex items-center gap-2">
-              <picture>
-                <source srcSet="/logo-k.webp" type="image/webp" />
-                <img src="/logo-k.png" alt="" width="28" height="28" className="h-7 w-7 object-contain" />
-              </picture>
-              <span className="font-display font-bold text-sm">
-                <span className="text-ink">{BRAND.name.slice(0, 4)}</span><span className="text-link">{BRAND.name.slice(4)}</span>
-              </span>
-            </div>
+      <footer className="border-t border-line mt-8" role="contentinfo">
+        <div className="safe-x max-w-6xl mx-auto pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col md:flex-row items-center justify-between gap-2 md:gap-4 text-xs text-ink-muted">
+          <div className="flex items-center gap-2">
+            <picture>
+              <source srcSet="/logo-k.webp" type="image/webp" />
+              <img src="/logo-k.png" alt="" width="20" height="20" className="h-5 w-5 object-contain" />
+            </picture>
+            <span className="font-display font-bold text-sm">
+              <span className="text-ink">{BRAND.name.slice(0, 4)}</span><span className="text-link">{BRAND.name.slice(4)}</span>
+            </span>
+          </div>
 
-            {/* Divider */}
-            <div className="w-12 h-px bg-line-strong" aria-hidden="true" />
+          <p className="text-ink-muted text-center">
+            {t("footer.builtWith")} · {t("footer.author")}
+          </p>
 
-            <p className="text-ink-muted text-xs tracking-wide">
-              {t("footer.builtWith")}
-            </p>
-
-            <div className="flex items-center gap-3">
-              <span className="text-ink-muted text-xs">{t("footer.author")}</span>
-              <a href={BRAND.author.linkedin} target="_blank" rel="noopener noreferrer" className="icon-button hover:text-link" title="LinkedIn" aria-label={t("social.linkedin")}>
-                <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
-              </a>
-              <a href={BRAND.author.github} target="_blank" rel="noopener noreferrer" className="icon-button hover:text-ink hover:border-line-strong" title="GitHub" aria-label={t("social.githubProfile")}>
-                <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
-              </a>
-            </div>
+          <div className="flex items-center gap-1">
+            <a href={BRAND.author.linkedin} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center min-w-11 min-h-11 rounded-lg text-ink-muted hover:text-link transition-colors" title="LinkedIn" aria-label={t("social.linkedin")}>
+              <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
+            </a>
+            <a href={BRAND.author.github} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center min-w-11 min-h-11 rounded-lg text-ink-muted hover:text-ink transition-colors" title="GitHub" aria-label={t("social.githubProfile")}>
+              <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
+            </a>
           </div>
         </div>
       </footer>
 
       <Suspense fallback={null}>
-        <ApiKeyModal 
+        <ApiKeyModal
           isOpen={showApiKeyModal}
           onClose={() => setShowApiKeyModal(false)}
           onSuccess={() => setHasUserKey(true)}

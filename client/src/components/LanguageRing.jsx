@@ -53,7 +53,7 @@ export default function LanguageRing({ repoUrl, languages: providedLanguages = n
 
   const languages = hasProvided
     ? providedLanguages
-    : (fetched?.url === repoUrl ? fetched.data : null);
+    : (fetched && fetched.url === repoUrl ? fetched.data : null);
 
   // Animate the ring on mount (skipped when reduced motion is requested)
   useEffect(() => {
@@ -129,7 +129,7 @@ export default function LanguageRing({ repoUrl, languages: providedLanguages = n
                 strokeDasharray={`${dashLen} ${circumference - dashLen}`}
                 strokeDashoffset={dashOffset}
                 strokeLinecap="butt"
-                className="transition-all duration-300"
+                className="transition-[opacity,stroke] duration-300"
                 style={{ filter: isHovered ? `drop-shadow(0 0 6px color-mix(in srgb, ${arc.color} 60%, transparent))` : "none", opacity: hovered && !isHovered ? 0.4 : 1 }}
                 onMouseEnter={() => setHovered(arc.lang)}
                 onMouseLeave={() => setHovered(null)}
@@ -140,7 +140,7 @@ export default function LanguageRing({ repoUrl, languages: providedLanguages = n
         {/* Center text */}
         <div className="absolute inset-0 flex flex-col items-center justify-center rotate-0" aria-hidden="true">
           <span className="text-lg font-bold text-ink leading-none">{primaryPct}%</span>
-          <span className="text-[10px] text-ink-muted mt-1 max-w-[60px] truncate text-center">{displayName(primaryLang)}</span>
+          <span className="text-xs text-ink-muted mt-1 max-w-[60px] truncate text-center">{displayName(primaryLang)}</span>
         </div>
       </div>
 
@@ -149,7 +149,7 @@ export default function LanguageRing({ repoUrl, languages: providedLanguages = n
         {arcs.map((arc) => (
           <span
             key={arc.lang}
-            className="flex items-center gap-1.5 text-[10px] transition-opacity duration-200"
+            className="flex items-center gap-1.5 text-xs transition-opacity duration-200"
             style={{ opacity: hovered && hovered !== arc.lang ? 0.4 : 1 }}
             onMouseEnter={() => setHovered(arc.lang)}
             onMouseLeave={() => setHovered(null)}

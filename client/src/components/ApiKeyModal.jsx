@@ -142,7 +142,7 @@ export function ApiKeyModal({ isOpen, onClose, onSuccess }) {
                   aria-pressed={provider === "gemini"}
                   onClick={() => setProvider("gemini")}
                   disabled={isValidating}
-                  className={`chip min-h-[44px] px-3 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer justify-center ${
+                  className={`chip min-h-[44px] px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer justify-center ${
                     provider === "gemini" ? "chip-active" : "hover:text-ink hover:border-line-strong"
                   }`}
                 >
@@ -153,7 +153,7 @@ export function ApiKeyModal({ isOpen, onClose, onSuccess }) {
                   aria-pressed={provider === "openrouter"}
                   onClick={() => setProvider("openrouter")}
                   disabled={isValidating}
-                  className={`chip min-h-[44px] px-3 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer justify-center ${
+                  className={`chip min-h-[44px] px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer justify-center ${
                     provider === "openrouter" ? "chip-active" : "hover:text-ink hover:border-line-strong"
                   }`}
                 >
@@ -177,7 +177,7 @@ export function ApiKeyModal({ isOpen, onClose, onSuccess }) {
                 disabled={isValidating}
                 aria-invalid={Boolean(validationError)}
                 aria-describedby={validationError ? "api-key-error" : undefined}
-                className={`w-full min-h-[48px] bg-canvas border rounded-xl px-4 py-3 text-ink font-mono text-base sm:text-sm transition-colors focus:outline-none focus-visible:border-link placeholder:text-ink-muted ${
+                className={`field-control w-full min-h-[48px] bg-canvas border rounded-xl px-4 py-3 text-ink font-mono text-base sm:text-sm focus:outline-none placeholder:text-ink-muted ${
                   validationError ? "border-danger" : "border-line focus:border-link"
                 }`}
               />

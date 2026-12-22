@@ -473,14 +473,14 @@ export default function ArchitectureGraph({ repoUrl, visible, treePaths = null }
             </div>
             <div>
               <h3 className="text-sm font-bold text-ink">{t("arch.title")}</h3>
-              <p className="text-[10px] text-ink-muted">{t("arch.subtitle")}</p>
+              <p className="text-xs text-ink-muted">{t("arch.subtitle")}</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <span className="badge-status badge-struct px-2 py-0.5 rounded-full text-[10px]">
+            <span className="badge-status badge-struct px-2 py-0.5 rounded-full text-xs">
               {totalFolders} {t("arch.modules")}
             </span>
-            <span className="chip px-2 py-0.5 rounded-full text-[10px]">
+            <span className="chip px-2 py-0.5 rounded-full text-xs">
               {totalFiles} {t("arch.files")}
             </span>
             <button
@@ -542,7 +542,7 @@ export default function ArchitectureGraph({ repoUrl, visible, treePaths = null }
                   fill="none"
                   stroke={isHovered ? "var(--graph-selected-border)" : "var(--graph-edge)"}
                   strokeWidth={isHovered ? 2 : 1}
-                  className="transition-all duration-300"
+                  className="transition-[stroke,opacity] duration-300"
                   style={{ opacity: `calc(${cp} * ${isAttenuated ? "var(--graph-attenuate)" : 1})` }}
                 />
               );
@@ -565,7 +565,7 @@ export default function ArchitectureGraph({ repoUrl, visible, treePaths = null }
               return (
                 <g
                   key={node.id}
-                  className={`transition-all duration-200 ${isRoot ? "cursor-pointer" : ""}`}
+                  className={`transition-[opacity,stroke,fill] duration-200 ${isRoot ? "cursor-pointer" : ""}`}
                   onMouseEnter={() => setHoveredNode(node.id)}
                   onMouseLeave={() => setHoveredNode(null)}
                   onClick={isRoot ? handleCenterClick : undefined}
@@ -644,7 +644,7 @@ export default function ArchitectureGraph({ repoUrl, visible, treePaths = null }
                     dominantBaseline="middle"
                     className="pointer-events-none select-none"
                     fill={isRoot ? "var(--graph-node-text)" : "var(--graph-node-text)"}
-                    fontSize={isRoot ? 10 : isFile ? 7 : 9}
+                    fontSize={12}
                     fontWeight={isRoot || isHovered ? "bold" : "normal"}
                     fontFamily="system-ui, sans-serif"
                   >
@@ -658,7 +658,7 @@ export default function ArchitectureGraph({ repoUrl, visible, treePaths = null }
                       y={y + 8}
                       textAnchor="middle"
                       fill="var(--graph-node-path)"
-                      fontSize={7}
+                      fontSize={12}
                       fontFamily="system-ui, sans-serif"
                       className="pointer-events-none"
                     >
@@ -673,11 +673,11 @@ export default function ArchitectureGraph({ repoUrl, visible, treePaths = null }
                         x={x} y={y + r + 14}
                         textAnchor="middle"
                         fill="var(--graph-node-path)"
-                        fontSize={9}
+                        fontSize={12}
                         fontWeight="bold"
                         fontFamily="system-ui, sans-serif"
                         className="pointer-events-none uppercase"
-                        letterSpacing="0.1em"
+                        
                       >
                         {t("arch.root")}
                       </text>
@@ -685,7 +685,7 @@ export default function ArchitectureGraph({ repoUrl, visible, treePaths = null }
                         x={x} y={y + r + 26}
                         textAnchor="middle"
                         fill="var(--graph-node-path)"
-                        fontSize={8}
+                        fontSize={12}
                         fontFamily="system-ui, sans-serif"
                         className="pointer-events-none"
                       >
@@ -709,7 +709,7 @@ export default function ArchitectureGraph({ repoUrl, visible, treePaths = null }
                         x={x} y={y - r - 18}
                         textAnchor="middle"
                         fill="var(--graph-node-text)"
-                        fontSize={9}
+                        fontSize={12}
                         fontWeight="600"
                         fontFamily="system-ui, sans-serif"
                       >
@@ -725,7 +725,7 @@ export default function ArchitectureGraph({ repoUrl, visible, treePaths = null }
         </div>
 
         {/* Legend */}
-        <div className="px-5 py-3 border-t border-line flex flex-wrap gap-3 text-[10px] text-ink-muted">
+        <div className="px-5 py-3 border-t border-line flex flex-wrap gap-3 text-xs text-ink-muted">
           <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: "var(--accent-struct)" }} aria-hidden="true" /> {t("arch.legendFrontend")}</span>
           <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: "var(--accent-primary)" }} aria-hidden="true" /> {t("arch.legendBackend")}</span>
           <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: "var(--status-info)" }} aria-hidden="true" /> {t("arch.legendTests")}</span>

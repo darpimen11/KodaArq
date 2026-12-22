@@ -517,7 +517,7 @@ async function requestGeminiAnalysis({ apiKey, prompt, maxOutputTokens = 4096 })
  * Faz request ao Gemini ou ao Backend dependendo da disponibilidade de key do usuário
  */
 export async function analyzeRepository(repoUrl, lang, options = {}) {
-  const { forceRefresh = false } = options;
+  const { forceRefresh = false, onStage } = options;
   const cacheKey = buildCacheKey(repoUrl, lang);
   const cached = forceRefresh ? null : safeStorageGet(cacheKey);
   let result;
@@ -558,6 +558,7 @@ export async function analyzeRepository(repoUrl, lang, options = {}) {
     }
     safeStorageSet(LAST_REQ_KEY, now.toString());
 
+    onStage?.('fetching');
     const repoContext = await fetchRepositoryContext(repoUrl);
     if (!repoContext.sourceFiles.length) throw new Error('No analyzable source files could be retrieved.');
     const prompt = buildAnalysisPrompt(repoUrl, lang, repoContext);
@@ -566,6 +567,7 @@ export async function analyzeRepository(repoUrl, lang, options = {}) {
       languages: repoContext.languages,
       treePaths: repoContext.treePaths,
     };
+    onStage?.('generating');
     
     try {
       if (userProvider === 'openrouter') {
@@ -603,6 +605,7 @@ export async function analyzeRepository(repoUrl, lang, options = {}) {
     }
   } else {
     // Se não tem key do usuário, usa o backend (que usa a key do sistema)
+    onStage?.('server');
     const res = await fetch("/api/analyze", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

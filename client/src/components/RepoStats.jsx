@@ -117,7 +117,7 @@ export default function RepoStats({ visible, repoData, languages = null, analysi
                 <div className="mt-0.5">
                   <p
                     id="repo-description"
-                    className={`text-xs text-ink-muted transition-all duration-300 ${descExpanded ? "" : "line-clamp-1"}`}
+                    className={`text-xs text-ink-muted transition-colors duration-300 ${descExpanded ? "" : "line-clamp-1"}`}
                   >
                     {repoData.description}
                   </p>
@@ -158,7 +158,7 @@ export default function RepoStats({ visible, repoData, languages = null, analysi
             >
               <span className="text-ink-muted mb-0.5" aria-hidden="true">{stat.icon}</span>
               <p className="text-sm font-semibold text-ink leading-none tabular-nums">{stat.value}</p>
-              <p className="text-[10px] text-ink-muted uppercase tracking-wider mt-1">{stat.label}</p>
+              <p className="text-xs text-ink-muted tracking-normal mt-1">{stat.label}</p>
             </div>
           ))}
         </div>
@@ -167,7 +167,7 @@ export default function RepoStats({ visible, repoData, languages = null, analysi
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-0">
           {/* Language DNA */}
           <div className="p-6 flex flex-col items-center justify-center border-b sm:border-b-0 sm:border-r border-line">
-            <h3 className="text-[10px] uppercase tracking-widest text-ink-muted font-semibold mb-4">
+            <h3 className="text-xs tracking-normal text-ink-muted font-semibold mb-4">
               {t("stats.langDNA")}
             </h3>
             <LanguageRing repoUrl={repoData.html_url} languages={languages} allowFetch={analysisReady} />
@@ -175,7 +175,7 @@ export default function RepoStats({ visible, repoData, languages = null, analysi
 
           {/* Health Radar */}
           <div className="p-6 flex flex-col items-center justify-center">
-            <h3 className="text-[10px] uppercase tracking-widest text-ink-muted font-semibold mb-4">
+            <h3 className="text-xs tracking-normal text-ink-muted font-semibold mb-4">
               {t("stats.healthRadar")}
             </h3>
             <HealthRadar repoData={repoData} />
@@ -188,7 +188,7 @@ export default function RepoStats({ visible, repoData, languages = null, analysi
             {repoData.topics.slice(0, 10).map((topic) => (
               <span
                 key={topic}
-                className="chip px-2.5 py-0.5 text-[10px] rounded-full hover:border-line-strong transition-colors"
+                className="chip px-2.5 py-0.5 text-xs rounded-full hover:border-line-strong transition-colors"
               >
                 {topic}
               </span>

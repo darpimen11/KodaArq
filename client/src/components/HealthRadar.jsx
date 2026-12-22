@@ -190,7 +190,7 @@ export default function HealthRadar({ repoData }) {
             stroke={PALETTE.struct}
             strokeWidth={2}
             strokeLinejoin="round"
-            className="transition-all duration-300"
+            className="transition-[fill,stroke,opacity] duration-300"
           />
           {/* Data points */}
           {dataPoints.map((p, i) => {
@@ -205,7 +205,7 @@ export default function HealthRadar({ repoData }) {
                 fill={isHov ? PALETTE.text : PALETTE.struct}
                 stroke={PALETTE.surface}
                 strokeWidth={2}
-                className="transition-all duration-200 cursor-pointer"
+                className="transition-[fill,stroke,opacity] duration-200 cursor-pointer"
                 onMouseEnter={() => setHoveredDim(dim.key)}
                 onMouseLeave={() => setHoveredDim(null)}
               />
@@ -220,7 +220,7 @@ export default function HealthRadar({ repoData }) {
                   x={l.x}
                   y={l.y - 6}
                   textAnchor="middle"
-                  className="text-[10px] fill-current transition-colors duration-200 uppercase font-bold tracking-tighter"
+                  className="text-xs fill-current transition-colors duration-200 font-bold tracking-normal"
                   style={{ fill: isHov ? PALETTE.text : PALETTE.textMuted }}
                 >
                   {l.label}
@@ -229,7 +229,7 @@ export default function HealthRadar({ repoData }) {
                   x={l.x}
                   y={l.y + 8}
                   textAnchor="middle"
-                  className="text-[11px] font-bold transition-colors duration-200"
+                  className="text-xs font-bold transition-colors duration-200"
                   style={{ fill: isHov ? PALETTE.struct : PALETTE.textMuted }}
                 >
                   {Math.round(l.score * progress)}
@@ -243,7 +243,7 @@ export default function HealthRadar({ repoData }) {
           <span className="text-2xl font-black leading-none" style={{ color: scoreColor }}>
             {Math.round(overall * progress)}
           </span>
-          <span className="text-[10px] text-ink-muted mt-0.5 uppercase tracking-wider">{t("health.score")}</span>
+          <span className="text-xs text-ink-muted mt-0.5 tracking-normal">{t("health.score")}</span>
         </div>
       </div>
     </div>

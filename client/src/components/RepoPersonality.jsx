@@ -351,7 +351,7 @@ function AnimatedRing({ progress, color, size = 64 }) {
       <circle
         cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color}
         strokeWidth={4} strokeDasharray={`${dashLen} ${circumference - dashLen}`}
-        strokeLinecap="round" className="transition-all duration-1000 ease-out"
+        strokeLinecap="round" className="transition-[stroke] duration-300 ease-out"
       />
     </svg>
   );
@@ -418,7 +418,7 @@ function PersonalityRadar({ dimensions, animProgress, color }) {
         fill={withAlpha(color, 20)}
         stroke={color}
         strokeWidth={1.5}
-        className="transition-all duration-1000 ease-out"
+        className="transition-[fill,stroke,opacity] duration-300 ease-out"
       />
 
       {/* Data points */}
@@ -429,7 +429,7 @@ function PersonalityRadar({ dimensions, animProgress, color }) {
           fill={color}
           stroke="var(--bg-surface)"
           strokeWidth={1.5}
-          className="transition-all duration-1000 ease-out"
+          className="transition-[fill,stroke,opacity] duration-200 ease-out"
         />
       ))}
 
@@ -445,10 +445,10 @@ function PersonalityRadar({ dimensions, animProgress, color }) {
             textAnchor="middle"
             dominantBaseline="middle"
             fill="var(--text-muted)"
-            fontSize={8}
+            fontSize={12}
             fontWeight="600"
             fontFamily="system-ui, sans-serif"
-            className="uppercase tracking-tighter"
+            className="tracking-normal"
           >
             {t(`dim.${key}`).slice(0, 3).toUpperCase()}
           </text>
@@ -505,7 +505,7 @@ export default function RepoPersonality({ visible, repoData }) {
             </div>
             <div>
               <h3 className="text-sm font-bold text-ink">{t("personality.title")}</h3>
-              <p className="text-[10px] text-ink-muted">{t("personality.subtitle")}</p>
+              <p className="text-xs text-ink-muted">{t("personality.subtitle")}</p>
             </div>
           </div>
 
@@ -527,7 +527,7 @@ export default function RepoPersonality({ visible, repoData }) {
                   <div className="flex items-center gap-2 flex-wrap">
                     <h4 className="text-lg font-extrabold text-ink">{t(`archetype.${archetype.key}.label`)}</h4>
                     <span
-                      className="px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0"
+                      className="px-2 py-0.5 rounded-full text-xs font-bold border shrink-0"
                       style={{
                         borderColor: withAlpha(archetype.color, 35),
                         backgroundColor: withAlpha(archetype.color, 12),
@@ -547,22 +547,22 @@ export default function RepoPersonality({ visible, repoData }) {
                   <svg className="w-3.5 h-3.5 mt-0.5 text-struct" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
                   </svg>
-                  <p className="text-[11px] text-ink-muted leading-relaxed italic">{t(`archetype.${archetype.key}.insight`)}</p>
+                  <p className="text-xs text-ink-muted leading-relaxed italic">{t(`archetype.${archetype.key}.insight`)}</p>
                 </div>
               </div>
 
               {/* Quick stats row */}
               <div className="grid grid-cols-3 gap-2">
                 <div className="rounded-lg bg-subtle border border-line p-2 text-center">
-                  <div className="text-[10px] text-ink-muted">{t("personality.age")}</div>
+                  <div className="text-xs text-ink-muted">{t("personality.age")}</div>
                   <div className="text-sm font-bold text-ink mt-0.5">{ageLabel}</div>
                 </div>
                 <div className="rounded-lg bg-subtle border border-line p-2 text-center">
-                  <div className="text-[10px] text-ink-muted">{t("personality.size")}</div>
+                  <div className="text-xs text-ink-muted">{t("personality.size")}</div>
                   <div className="text-sm font-bold text-ink mt-0.5">{sizeLabel}</div>
                 </div>
                 <div className="rounded-lg bg-subtle border border-line p-2 text-center">
-                  <div className="text-[10px] text-ink-muted">{t("personality.lastPush")}</div>
+                  <div className="text-xs text-ink-muted">{t("personality.lastPush")}</div>
                   <div className="text-sm font-bold text-ink mt-0.5">{pushLabel}</div>
                 </div>
               </div>
@@ -570,7 +570,7 @@ export default function RepoPersonality({ visible, repoData }) {
               {/* Traits */}
               {traits.length > 0 && (
                 <div>
-                  <h5 className="text-[10px] uppercase tracking-wider text-ink-muted mb-2 font-semibold">{t("personality.traitsTitle")}</h5>
+                  <h5 className="text-xs tracking-normal text-ink-muted mb-2 font-semibold">{t("personality.traitsTitle")}</h5>
                   <div className="flex flex-wrap gap-1.5">
                     {traits.map((traitKey) => {
                       const icon = TRAIT_ICONS[traitKey];
@@ -580,11 +580,11 @@ export default function RepoPersonality({ visible, repoData }) {
                           key={traitKey}
                           tabIndex={0}
                           aria-label={`${t(`trait.${traitKey}`)}: ${t(`trait.${traitKey}.desc`)}`}
-                          className="group relative flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-subtle border border-line text-xs text-ink-muted hover:text-ink hover:border-line-strong transition-all cursor-default"
+                          className="group relative flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-subtle border border-line text-xs text-ink-muted hover:text-ink hover:border-line-strong transition-colors cursor-default"
                         >
                           <span aria-hidden="true">{icon}</span>
                           <span className="font-medium">{t(`trait.${traitKey}`)}</span>
-                          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-1.5 rounded-lg bg-surface border border-line-strong text-[10px] text-ink-muted opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity pointer-events-none z-10 w-max max-w-[220px] whitespace-normal">
+                          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-1.5 rounded-lg bg-surface border border-line-strong text-xs text-ink-muted opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity pointer-events-none z-10 w-max max-w-[220px] whitespace-normal">
                             {t(`trait.${traitKey}.desc`)}
                           </div>
                         </div>
@@ -604,7 +604,7 @@ export default function RepoPersonality({ visible, repoData }) {
 
               {/* Dimension breakdown with bars */}
               <div className="space-y-2">
-                <h5 className="text-[10px] uppercase tracking-wider text-ink-muted font-semibold">{t("personality.dimensionsTitle")}</h5>
+                <h5 className="text-xs tracking-normal text-ink-muted font-semibold">{t("personality.dimensionsTitle")}</h5>
                 {DIMENSION_KEYS.map((dimKey) => {
                   const val = Math.round(dimensions[dimKey] * progress);
                   return (
@@ -614,18 +614,18 @@ export default function RepoPersonality({ visible, repoData }) {
                       aria-label={`${t(`dim.${dimKey}`)}: ${val}%. ${t(`dim.${dimKey}.desc`)}`}
                       className="group relative flex items-center gap-2"
                     >
-                      <span className="text-[10px] font-bold w-5 text-center text-ink-muted" aria-hidden="true">{t(`dim.${dimKey}`).slice(0, 3).toUpperCase()}</span>
-                      <span className="text-[10px] text-ink-muted w-20 truncate">{t(`dim.${dimKey}`)}</span>
+                      <span className="text-xs font-bold w-5 text-center text-ink-muted" aria-hidden="true">{t(`dim.${dimKey}`).slice(0, 3).toUpperCase()}</span>
+                      <span className="text-xs text-ink-muted w-20 truncate">{t(`dim.${dimKey}`)}</span>
                       <div className="flex-1 h-1.5 rounded-full bg-elevated overflow-hidden">
                         <div
-                          className="h-full rounded-full transition-all duration-1000 ease-out"
+                          className="h-full w-full rounded-full origin-left transition-transform duration-500 ease-out"
                           style={{
-                            width: `${val}%`,
+                            transform: `scaleX(${val / 100})`,
                             backgroundColor: val > 60 ? archetype.color : withAlpha(archetype.color, 55),
                           }}
                         />
                       </div>
-                      <span className={`text-[10px] w-7 text-right font-mono ${val > 60 ? "text-ink font-bold" : "text-ink-muted"}`}>
+                      <span className={`text-xs w-7 text-right font-mono ${val > 60 ? "text-ink font-bold" : "text-ink-muted"}`}>
                         {val}%
                       </span>
                       {/* Tooltip */}
@@ -633,9 +633,9 @@ export default function RepoPersonality({ visible, repoData }) {
                         <div className="flex items-center gap-2 mb-1">
                           <span style={{ color: archetype.color }} aria-hidden="true">{DIMENSION_ICONS[dimKey]}</span>
                           <span className="text-xs font-bold text-ink">{t(`dim.${dimKey}`)}</span>
-                          <span className="text-[10px] font-bold" style={{ color: archetype.color }}>{val}%</span>
+                          <span className="text-xs font-bold" style={{ color: archetype.color }}>{val}%</span>
                         </div>
-                        <p className="text-[10px] text-ink-muted leading-relaxed">{t(`dim.${dimKey}.desc`)}</p>
+                        <p className="text-xs text-ink-muted leading-relaxed">{t(`dim.${dimKey}.desc`)}</p>
                       </div>
                     </div>
                   );
@@ -646,7 +646,7 @@ export default function RepoPersonality({ visible, repoData }) {
 
           {/* Bottom: Archetype comparison bars */}
           <div className="mt-5 pt-4 border-t border-line">
-            <h5 className="text-[10px] uppercase tracking-wider text-ink-muted font-semibold mb-2">{t("personality.comparisonTitle")}</h5>
+            <h5 className="text-xs tracking-normal text-ink-muted font-semibold mb-2">{t("personality.comparisonTitle")}</h5>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2">
               {ARCHETYPES.map((arch) => {
                 const score = personality.scores[arch.key] || 0;
@@ -666,14 +666,14 @@ export default function RepoPersonality({ visible, repoData }) {
                     </span>
                     <div className="flex-1 h-1.5 rounded-full bg-elevated overflow-hidden">
                       <div
-                        className="h-full rounded-full transition-all duration-1000 ease-out"
+                        className="h-full w-full rounded-full origin-left transition-transform duration-500 ease-out"
                         style={{
-                          width: `${pct * progress}%`,
+                          transform: `scaleX(${(pct * progress) / 100})`,
                           backgroundColor: isTop ? arch.color : withAlpha(arch.color, 55),
                         }}
                       />
                     </div>
-                    <span className={`text-[10px] w-6 text-right ${isTop ? "text-ink font-bold" : "text-ink-muted"}`}>
+                    <span className={`text-xs w-6 text-right ${isTop ? "text-ink font-bold" : "text-ink-muted"}`}>
                       {Math.round(score)}
                     </span>
                     {/* Tooltip */}
@@ -683,10 +683,10 @@ export default function RepoPersonality({ visible, repoData }) {
                           {arch.icon}
                         </div>
                         <span className="text-xs font-bold text-ink">{t(`archetype.${arch.key}.label`)}</span>
-                        {isTop && <span className="text-[10px] px-1.5 py-0.5 rounded-full badge-status badge-ok font-bold">{t("personality.top")}</span>}
+                        {isTop && <span className="text-xs px-1.5 py-0.5 rounded-full badge-status badge-ok font-bold">{t("personality.top")}</span>}
                       </div>
-                      <p className="text-[10px] text-ink-muted leading-relaxed">{t(`archetype.${arch.key}.desc`)}</p>
-                      <div className="mt-1.5 text-[10px] text-ink-muted">
+                      <p className="text-xs text-ink-muted leading-relaxed">{t(`archetype.${arch.key}.desc`)}</p>
+                      <div className="mt-1.5 text-xs text-ink-muted">
                         {t("personality.scoreLabel")}: <span className="font-bold text-ink">{Math.round(score)}</span> {t("personality.pointsLabel")}
                       </div>
                     </div>
