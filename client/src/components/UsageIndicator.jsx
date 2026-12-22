@@ -6,11 +6,11 @@ export function UsageIndicator() {
   const { hasUserKey, remainingRequests, hasReachedLimit } = useUsageTracker();
   const { t } = useI18n();
 
-  const baseClasses = "inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition-colors duration-200 shadow-md";
+  const baseClasses = "inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition-colors duration-200 border";
 
   if (hasUserKey) {
     return (
-      <div role="status" aria-label={t("apiKey.usage.aria")} className={`${baseClasses} bg-primary-dark border border-primary-light/30 text-white shadow-primary/20`}>
+      <div role="status" aria-label={t("apiKey.usage.aria")} className={`${baseClasses} bg-elevated border-line text-ink-secondary`}>
         <span aria-hidden="true">🔑</span>
         <span>{t("apiKey.usage.userKey")}</span>
       </div>
@@ -18,8 +18,8 @@ export function UsageIndicator() {
   }
 
   const statusClasses = hasReachedLimit
-    ? "bg-danger/15 border border-danger/40 text-danger"
-    : "bg-primary-dark border border-primary-light/30 text-white shadow-primary/20";
+    ? "badge-status badge-danger"
+    : "badge-status badge-info";
 
   return (
     <div role="status" aria-label={t("apiKey.usage.aria")} className={`${baseClasses} ${statusClasses}`}>

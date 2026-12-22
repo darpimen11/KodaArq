@@ -24,6 +24,7 @@ export const BRAND = {
 
 export const STORAGE = {
   lang: "kodaarq-lang",
+  theme: "kodaarq-theme",
   usage: "kodaarq_usage",
   userApiKey: "kodaarq_user_key",
   userProvider: "kodaarq_user_provider",

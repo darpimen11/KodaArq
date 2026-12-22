@@ -36,14 +36,14 @@ export class AppErrorBoundary extends React.Component {
     if (this.state.hasError) {
       const { t } = getCopy();
       return (
-        <main className="min-h-screen bg-surface flex items-center justify-center px-4">
-          <div role="alert" className="max-w-lg w-full p-6 rounded-2xl border border-warning/20 bg-warning/[0.06] text-center">
-            <h1 className="text-lg font-semibold text-text mb-2">{t("errorBoundary.title")}</h1>
-            <p className="text-sm text-text-muted mb-5">{t("errorBoundary.desc")}</p>
+        <main className="min-h-screen bg-canvas text-ink flex items-center justify-center px-4">
+          <div role="alert" className="max-w-lg w-full p-6 rounded-2xl modal-panel text-center">
+            <h1 className="text-lg font-semibold text-ink mb-2">{t("errorBoundary.title")}</h1>
+            <p className="text-sm text-ink-muted mb-5">{t("errorBoundary.desc")}</p>
             <button
               type="button"
               onClick={this.handleReload}
-              className="min-h-[44px] px-4 py-2 rounded-lg bg-primary-dark text-white text-sm font-semibold hover:bg-primary transition-colors cursor-pointer"
+              className="btn-primary"
             >
               {t("errorBoundary.reload")}
             </button>

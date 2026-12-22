@@ -15,8 +15,8 @@ const LANG_COLORS = {
   CMake: "#DA3434", Vim: "#199f4b", Perl: "#0298c3",
 };
 
-const DEFAULT_COLOR = "#98a5b3";
-const OTHER_COLOR = "#64748b";
+const DEFAULT_COLOR = "var(--text-muted)";
+const OTHER_COLOR = "var(--border-strong)";
 
 function getColor(lang, index) {
   if (lang === "Other") return OTHER_COLOR;
@@ -113,7 +113,7 @@ export default function LanguageRing({ repoUrl, languages: providedLanguages = n
       <div className="relative w-40 h-40">
         <svg viewBox="0 0 160 160" className="w-full h-full -rotate-90" role="img" aria-label={chartLabel}>
           {/* Background ring */}
-          <circle cx={cx} cy={cy} r={r} fill="none" stroke="rgba(255,255,255,0.05)" strokeWidth={strokeWidth} />
+          <circle cx={cx} cy={cy} r={r} fill="none" stroke="var(--border-default)" strokeWidth={strokeWidth} />
           {/* Language arcs */}
           {arcs.map((arc) => {
             const dashLen = circumference * arc.pct * progress;
@@ -130,7 +130,7 @@ export default function LanguageRing({ repoUrl, languages: providedLanguages = n
                 strokeDashoffset={dashOffset}
                 strokeLinecap="butt"
                 className="transition-all duration-300"
-                style={{ filter: isHovered ? `drop-shadow(0 0 6px ${arc.color}80)` : "none", opacity: hovered && !isHovered ? 0.4 : 1 }}
+                style={{ filter: isHovered ? `drop-shadow(0 0 6px color-mix(in srgb, ${arc.color} 60%, transparent))` : "none", opacity: hovered && !isHovered ? 0.4 : 1 }}
                 onMouseEnter={() => setHovered(arc.lang)}
                 onMouseLeave={() => setHovered(null)}
               />
@@ -139,8 +139,8 @@ export default function LanguageRing({ repoUrl, languages: providedLanguages = n
         </svg>
         {/* Center text */}
         <div className="absolute inset-0 flex flex-col items-center justify-center rotate-0" aria-hidden="true">
-          <span className="text-lg font-bold text-text leading-none">{primaryPct}%</span>
-          <span className="text-[10px] text-text-muted mt-1 max-w-[60px] truncate text-center">{displayName(primaryLang)}</span>
+          <span className="text-lg font-bold text-ink leading-none">{primaryPct}%</span>
+          <span className="text-[10px] text-ink-muted mt-1 max-w-[60px] truncate text-center">{displayName(primaryLang)}</span>
         </div>
       </div>
 
@@ -155,8 +155,8 @@ export default function LanguageRing({ repoUrl, languages: providedLanguages = n
             onMouseLeave={() => setHovered(null)}
           >
             <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: arc.color || DEFAULT_COLOR }} aria-hidden="true" />
-            <span className="text-text-muted font-medium">{displayName(arc.lang)}</span>
-            <span className="text-text-muted/70">{(arc.pct * 100).toFixed(1)}%</span>
+            <span className="text-ink-muted font-medium">{displayName(arc.lang)}</span>
+            <span className="text-ink-muted">{(arc.pct * 100).toFixed(1)}%</span>
           </span>
         ))}
       </div>

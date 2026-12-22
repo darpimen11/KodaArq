@@ -11,9 +11,8 @@ function getSectionMeta(key, t) {
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
         </svg>
       ),
-      gradient: "from-primary/15 to-primary/5",
-      border: "border-primary/20",
-      iconBg: "bg-primary/15 text-primary-light",
+      border: "border-line",
+      iconBg: "bg-soft text-link",
     },
     STACK: {
       label: t("section.STACK"),
@@ -22,9 +21,8 @@ function getSectionMeta(key, t) {
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
         </svg>
       ),
-      gradient: "from-accent/20 to-accent/5",
-      border: "border-accent/20",
-      iconBg: "bg-accent/15 text-accent",
+      border: "border-line",
+      iconBg: "bg-soft text-struct",
     },
     PONTOS_FORTES: {
       label: t("section.PONTOS_FORTES"),
@@ -33,9 +31,8 @@ function getSectionMeta(key, t) {
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
       ),
-      gradient: "from-accent-green/20 to-accent-green/5",
-      border: "border-accent-green/20",
-      iconBg: "bg-accent-green/15 text-accent-green",
+      border: "border-ok/25",
+      iconBg: "bg-ok/10 text-ok",
     },
     PONTOS_FRACOS: {
       label: t("section.PONTOS_FRACOS"),
@@ -44,9 +41,8 @@ function getSectionMeta(key, t) {
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4.5c-.77-.833-2.694-.833-3.464 0L3.34 16.5c-.77.833.192 2.5 1.732 2.5z" />
         </svg>
       ),
-      gradient: "from-warning/20 to-warning/5",
-      border: "border-warning/20",
-      iconBg: "bg-warning/15 text-warning",
+      border: "border-warn/25",
+      iconBg: "bg-warn/10 text-warn",
     },
     SUGESTOES_MELHORIA: {
       label: t("section.SUGESTOES_MELHORIA"),
@@ -55,9 +51,8 @@ function getSectionMeta(key, t) {
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M13 10V3L4 14h7v7l9-11h-7z" />
         </svg>
       ),
-      gradient: "from-primary-light/20 to-primary-light/5",
-      border: "border-primary-light/20",
-      iconBg: "bg-primary-light/15 text-primary-light",
+      border: "border-line",
+      iconBg: "bg-soft text-link",
     },
     TAREFAS_INICIANTES: {
       label: t("section.TAREFAS_INICIANTES"),
@@ -66,9 +61,8 @@ function getSectionMeta(key, t) {
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
         </svg>
       ),
-      gradient: "from-accent/20 to-accent-green/5",
-      border: "border-accent/20",
-      iconBg: "bg-accent/15 text-accent",
+      border: "border-line",
+      iconBg: "bg-soft text-struct",
     },
   };
   return META[key] || null;
@@ -187,13 +181,13 @@ function renderContent(content) {
         {items.map((item, i) =>
           item.label ? (
             <div key={i} className="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-2 text-sm">
-              <span className="text-text font-semibold whitespace-nowrap shrink-0">
+              <span className="text-ink font-semibold whitespace-nowrap shrink-0">
                 {item.label}
               </span>
-              <span className="text-text-muted leading-relaxed">{renderInlineFormatting(item.value)}</span>
+              <span className="text-ink-muted leading-relaxed">{renderInlineFormatting(item.value)}</span>
             </div>
           ) : (
-            <p key={i} className="text-sm text-text-muted leading-relaxed">{renderInlineFormatting(item.value)}</p>
+            <p key={i} className="text-sm text-ink-muted leading-relaxed">{renderInlineFormatting(item.value)}</p>
           )
         )}
       </div>
@@ -222,7 +216,7 @@ function renderContent(content) {
     return (
       <>
         {beforeList.length > 0 && (
-          <div className="text-sm text-text-muted leading-relaxed space-y-2 mb-3">
+          <div className="text-sm text-ink-muted leading-relaxed space-y-2 mb-3">
             {beforeList.map((line, i) => (
               <p key={i}>{renderInlineFormatting(line)}</p>
             ))}
@@ -230,7 +224,7 @@ function renderContent(content) {
         )}
         <ul className="space-y-2.5">
           {listItems.map((text, i) => (
-            <li key={i} className="flex items-start gap-2.5 text-sm text-text-muted leading-relaxed group">
+            <li key={i} className="flex items-start gap-2.5 text-sm text-ink-muted leading-relaxed group">
               <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-current shrink-0 opacity-40 group-hover:opacity-70 transition-opacity" />
               <span>{renderInlineFormatting(text)}</span>
             </li>
@@ -241,7 +235,7 @@ function renderContent(content) {
   }
 
   return (
-    <div className="text-sm text-text-muted leading-relaxed space-y-2">
+    <div className="text-sm text-ink-muted leading-relaxed space-y-2">
       {lines.map((line, i) => (
         <p key={i}>{renderInlineFormatting(line)}</p>
       ))}
@@ -256,14 +250,14 @@ function renderInlineFormatting(text) {
   return parts.map((part, i) => {
     if (part.startsWith("**") && part.endsWith("**")) {
       return (
-        <span key={i} className="text-text font-medium">
+        <span key={i} className="text-ink font-medium">
           {part.slice(2, -2)}
         </span>
       );
     }
     if (part.startsWith("`") && part.endsWith("`")) {
       return (
-        <code key={i} className="px-1.5 py-0.5 rounded bg-surface/80 text-accent text-xs font-mono">
+        <code key={i} className="px-1.5 py-0.5 rounded bg-subtle border border-line text-link text-xs font-mono">
           {part.slice(1, -1)}
         </code>
       );
@@ -301,7 +295,7 @@ function LoadingMessages() {
 
 function SkeletonCard({ delay = 0 }) {
   return (
-    <div className="rounded-xl border border-white/5 bg-surface-card/60 p-5 animate-fade-in" style={{ animationDelay: `${delay}ms` }}>
+    <div className="rounded-xl panel p-5 animate-fade-in" style={{ animationDelay: `${delay}ms` }}>
       <div className="flex items-center gap-3 mb-4">
         <div className="skeleton w-8 h-8 rounded-lg" />
         <div className="skeleton h-4 w-36" />
@@ -330,13 +324,13 @@ function CopyButton({ text }) {
     <button
       type="button"
       onClick={handleCopy}
-      className="flex min-h-11 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer bg-surface-light/80 border border-white/10 text-text-muted hover:text-text hover:border-white/20 hover:bg-surface-light"
+      className="btn-secondary cursor-pointer"
       title={t("analysis.copyLabel")}
       aria-label={t("analysis.copyLabel")}
     >
       {copied ? (
         <>
-          <svg className="w-3.5 h-3.5 text-accent-green" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <svg className="w-3.5 h-3.5 text-ok" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
           </svg>
           {t("analysis.copied")}
@@ -368,7 +362,7 @@ function ExportButton({ text, repoName }) {
     <button
       type="button"
       onClick={handleExport}
-      className="flex min-h-11 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer bg-surface-light/80 border border-white/10 text-text-muted hover:text-text hover:border-white/20 hover:bg-surface-light"
+      className="btn-secondary cursor-pointer"
       title={t("analysis.exportTitle")}
       aria-label={t("analysis.exportLabel")}
     >
@@ -390,17 +384,17 @@ export default function AnalysisResult({ analysis, analysisScope, fallback = fal
         aria-live="polite"
         aria-label={t("analysis.loadingAria")}
       >
-        <div className="flex flex-col items-center justify-center gap-4 mb-8 text-text-muted">
+        <div className="flex flex-col items-center justify-center gap-4 mb-8 text-ink-muted">
           <div className="relative w-20 h-20" aria-hidden="true">
-            <div className="absolute inset-0 rounded-full border border-white/10" />
-            <div className="absolute inset-2 rounded-full border border-primary/35 border-t-primary-light animate-spin" style={{ animationDuration: "1.6s" }} />
-            <div className="absolute inset-5 rounded-full border border-accent/25 border-b-accent animate-spin" style={{ animationDuration: "2.4s", animationDirection: "reverse" }} />
+            <div className="absolute inset-0 rounded-full border border-line" />
+            <div className="absolute inset-2 rounded-full border border-line border-t-link animate-spin" style={{ animationDuration: "1.6s" }} />
+            <div className="absolute inset-5 rounded-full border border-line border-b-struct animate-spin" style={{ animationDuration: "2.4s", animationDirection: "reverse" }} />
             <div className="absolute inset-0 flex items-center justify-center">
-              <span className="h-2.5 w-2.5 rounded-full bg-primary-light shadow-[0_0_18px_rgba(239,178,127,.45)]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-struct" />
             </div>
           </div>
           <LoadingMessages />
-          <p className="text-[11px] uppercase tracking-[0.22em] text-text-muted/55">
+          <p className="text-[11px] uppercase tracking-[0.22em] text-ink-muted">
             {t("analysis.collectingEvidence")}
           </p>
         </div>
@@ -420,25 +414,25 @@ export default function AnalysisResult({ analysis, analysisScope, fallback = fal
 
   return (
     <div id="analysis-results" className="max-w-6xl mx-auto pb-16 space-y-5">
-      <header className="panel-metal rounded-2xl p-5 sm:p-6 flex flex-col xl:flex-row xl:items-end gap-5 justify-between">
+      <header className="panel rounded-2xl p-5 sm:p-6 flex flex-col xl:flex-row xl:items-end gap-5 justify-between">
         <div className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-accent mb-2">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-struct mb-2">
             {t("analysis.eyebrow")}
           </p>
-          <h2 className="font-display text-2xl sm:text-3xl text-text tracking-tight break-words">
+          <h2 className="font-display text-2xl sm:text-3xl text-ink tracking-tight break-words">
             {repoName || t("analysis.resultTitle")}
           </h2>
-          <p className="mt-2 text-sm text-text-muted max-w-2xl">
+          <p className="mt-2 text-sm text-ink-muted max-w-2xl">
             {t("analysis.subtitle")}
           </p>
-          <p className="mt-1 text-xs text-text-muted/80">
+          <p className="mt-1 text-xs text-ink-muted">
             {t("analysis.headerSubtitle")}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <span className="inline-flex items-center gap-2 rounded-lg border border-accent/20 bg-accent/5 px-3 py-2 text-xs text-accent">
-            <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
+          <span className="badge-status badge-struct inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs">
+            <span className="h-1.5 w-1.5 rounded-full bg-struct" aria-hidden="true" />
             {fallback
               ? t("analysis.badge.fallback")
               : hasAnalysisScope
@@ -446,7 +440,7 @@ export default function AnalysisResult({ analysis, analysisScope, fallback = fal
                 : t("analysis.badge.noScope")}
           </span>
           {duration > 0 && (
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-text-muted tabular-nums">
+            <span className="chip inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs text-ink-muted tabular-nums">
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.7} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
@@ -460,12 +454,12 @@ export default function AnalysisResult({ analysis, analysisScope, fallback = fal
 
       <div className="grid grid-cols-1 lg:grid-cols-[220px_minmax(0,1fr)] gap-4 lg:gap-5 items-start">
         <aside className="lg:sticky lg:top-24 space-y-3 min-w-0">
-          <nav aria-label={t("analysis.reportIndexAria")} className="panel-metal rounded-2xl p-3">
+          <nav aria-label={t("analysis.reportIndexAria")} className="panel rounded-2xl p-3">
             <div className="px-2 pb-2.5 flex items-center justify-between">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-text-muted">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-ink-muted">
                 {t("analysis.reportIndex")}
               </p>
-              <span className="font-mono text-[10px] text-text-muted/70">{String(sections.length).padStart(2, "0")}</span>
+              <span className="font-mono text-[10px] text-ink-muted">{String(sections.length).padStart(2, "0")}</span>
             </div>
             <div className="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0">
               {sections.map((section, index) => {
@@ -476,9 +470,9 @@ export default function AnalysisResult({ analysis, analysisScope, fallback = fal
                   <a
                     key={sectionId}
                     href={"#" + sectionId}
-                    className="group inline-flex shrink-0 lg:w-full min-h-11 items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-text-muted hover:text-text hover:bg-white/[0.05] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent transition-colors"
+                    className="group inline-flex shrink-0 lg:w-full min-h-11 items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-ink-muted hover:text-ink hover:bg-subtle transition-colors"
                   >
-                    <span className="font-mono text-[10px] text-text-muted/60 group-hover:text-accent tabular-nums">
+                    <span className="font-mono text-[10px] text-ink-muted group-hover:text-struct tabular-nums">
                       {String(index + 1).padStart(2, "0")}
                     </span>
                     <span className="whitespace-nowrap lg:whitespace-normal">{label}</span>
@@ -488,14 +482,14 @@ export default function AnalysisResult({ analysis, analysisScope, fallback = fal
             </div>
           </nav>
 
-          <section className="rounded-2xl border border-white/10 bg-white/[0.025] p-4">
+          <section className="panel-subtle rounded-2xl p-4">
             <div className="flex items-center justify-between gap-3">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-text-muted">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-muted">
                 {t("analysis.evidenceWindow")}
               </p>
-              <span className="font-mono text-xs text-accent tabular-nums">{hasAnalysisScope ? filesRead.length : "—"}</span>
+              <span className="font-mono text-xs text-struct tabular-nums">{hasAnalysisScope ? filesRead.length : "—"}</span>
             </div>
-            <p className="mt-2 text-xs leading-relaxed text-text-muted">
+            <p className="mt-2 text-xs leading-relaxed text-ink-muted">
               {fallback
                 ? t("analysis.evidence.fallback")
                 : hasAnalysisScope
@@ -503,15 +497,15 @@ export default function AnalysisResult({ analysis, analysisScope, fallback = fal
                   : t("analysis.evidence.noScope")}
             </p>
             {hasAnalysisScope && filesRead.length > 0 && (
-              <details className="mt-3 border-t border-white/[0.08] pt-3 group">
-                <summary className="cursor-pointer list-none flex min-h-11 items-center justify-between gap-2 text-xs font-medium text-text hover:text-accent">
+              <details className="mt-3 border-t border-line pt-3 group">
+                <summary className="cursor-pointer list-none flex min-h-11 items-center justify-between gap-2 text-xs font-medium text-ink hover:text-link">
                   <span>{t("analysis.inspectedFiles")}</span>
-                  <span className="text-text-muted/70 group-open:rotate-180 transition-transform" aria-hidden="true">⌄</span>
+                  <span className="text-ink-muted group-open:rotate-180 transition-transform" aria-hidden="true">⌄</span>
                 </summary>
                 <ul className="mt-2 space-y-1.5">
                   {filesRead.map((path) => (
-                    <li key={path} className="flex items-start gap-2 text-[10px] font-mono leading-relaxed text-text-muted break-all">
-                      <span className="mt-1 h-1 w-1 rounded-full bg-accent/70 shrink-0" aria-hidden="true" />
+                    <li key={path} className="flex items-start gap-2 text-[10px] font-mono leading-relaxed text-ink-muted break-all">
+                      <span className="mt-1 h-1 w-1 rounded-full bg-struct/70 shrink-0" aria-hidden="true" />
                       <span>{path}{truncatedFiles.includes(path) ? t("analysis.truncatedSuffix") : ""}</span>
                     </li>
                   ))}
@@ -519,7 +513,7 @@ export default function AnalysisResult({ analysis, analysisScope, fallback = fal
               </details>
             )}
             {hasAnalysisScope && analysisScope?.treeTruncated && (
-              <p className="mt-3 text-[10px] text-warning">
+              <p className="mt-3 text-[10px] text-warn">
                 {t("analysis.treeTruncated")}
               </p>
             )}
@@ -535,9 +529,8 @@ export default function AnalysisResult({ analysis, analysisScope, fallback = fal
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
               ),
-              gradient: "from-white/[0.04] to-transparent",
-              border: "border-white/10",
-              iconBg: "bg-white/[0.06] text-text-muted",
+              border: "border-line",
+              iconBg: "bg-subtle text-ink-muted",
             };
             const isPaired = section.key === "PONTOS_FORTES" || section.key === "PONTOS_FRACOS";
             const sectionId = "report-" + section.key.toLowerCase().replace(/[^a-z0-9]+/g, "-");
@@ -546,17 +539,17 @@ export default function AnalysisResult({ analysis, analysisScope, fallback = fal
               <section
                 id={sectionId}
                 key={sectionId}
-                className={"scroll-mt-28 min-w-0 rounded-2xl border " + meta.border + " bg-gradient-to-br " + meta.gradient + " panel-metal p-4 sm:p-5 " + (isPaired ? "" : "md:col-span-2")}
+                className={"scroll-mt-28 min-w-0 rounded-2xl border " + meta.border + " panel p-4 sm:p-5 " + (isPaired ? "" : "md:col-span-2")}
               >
-                <header className="flex items-start gap-3 pb-4 mb-4 border-b border-white/[0.07]">
+                <header className="flex items-start gap-3 pb-4 mb-4 border-b border-line">
                   <div className={"w-9 h-9 rounded-xl " + meta.iconBg + " flex items-center justify-center shrink-0"} aria-hidden="true">
                     {meta.icon}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="font-mono text-[10px] tracking-[0.16em] text-text-muted/70 tabular-nums">
+                    <p className="font-mono text-[10px] tracking-[0.16em] text-ink-muted tabular-nums">
                       {String(index + 1).padStart(2, "0")} / {String(sections.length).padStart(2, "0")}
                     </p>
-                    <h3 className="mt-1 text-base sm:text-lg font-semibold tracking-tight text-text">
+                    <h3 className="mt-1 text-base sm:text-lg font-semibold tracking-tight text-ink">
                       {meta.label}
                     </h3>
                   </div>

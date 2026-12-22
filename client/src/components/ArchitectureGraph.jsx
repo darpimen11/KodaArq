@@ -12,42 +12,45 @@ import { getRepoTreePaths } from "../lib/githubClient";
 
 // KodaArq palette tokens (kept in sync with index.css)
 const FOLDER_COLORS = {
-  src: "#efb27f",
-  lib: "#efb27f",
-  app: "#efb27f",
-  components: "#efb27f",
-  pages: "#efb27f",
-  views: "#efb27f",
-  routes: "#efb27f",
-  api: "#66d6c4",
-  server: "#66d6c4",
-  backend: "#66d6c4",
-  services: "#66d6c4",
-  controllers: "#66d6c4",
-  middleware: "#66d6c4",
-  config: "#ffbf5f",
-  utils: "#ffbf5f",
-  helpers: "#ffbf5f",
-  hooks: "#e8a7c4",
-  store: "#e8a7c4",
-  state: "#e8a7c4",
-  context: "#e8a7c4",
-  tests: "#7edb95",
-  test: "#7edb95",
-  __tests__: "#7edb95",
-  spec: "#7edb95",
-  styles: "#e8a7c4",
-  css: "#e8a7c4",
-  assets: "#e8a7c4",
-  public: "#e8a7c4",
-  static: "#e8a7c4",
-  docs: "#ffbf5f",
-  scripts: "#ffbf5f",
-  build: "#64748b",
-  dist: "#64748b",
-  node_modules: "#64748b",
-  ".github": "#98a5b3",
+  src: "var(--accent-struct)",
+  lib: "var(--accent-struct)",
+  app: "var(--accent-struct)",
+  components: "var(--accent-struct)",
+  pages: "var(--accent-struct)",
+  views: "var(--accent-struct)",
+  routes: "var(--accent-struct)",
+  api: "var(--accent-primary)",
+  server: "var(--accent-primary)",
+  backend: "var(--accent-primary)",
+  services: "var(--accent-primary)",
+  controllers: "var(--accent-primary)",
+  middleware: "var(--accent-primary)",
+  config: "var(--status-warn)",
+  utils: "var(--status-warn)",
+  helpers: "var(--status-warn)",
+  hooks: "var(--accent-text)",
+  store: "var(--accent-text)",
+  state: "var(--accent-text)",
+  context: "var(--accent-text)",
+  tests: "var(--status-info)",
+  test: "var(--status-info)",
+  __tests__: "var(--status-info)",
+  spec: "var(--status-info)",
+  styles: "var(--text-muted)",
+  css: "var(--text-muted)",
+  assets: "var(--text-muted)",
+  public: "var(--text-muted)",
+  static: "var(--text-muted)",
+  docs: "var(--status-warn)",
+  scripts: "var(--status-warn)",
+  build: "var(--border-strong)",
+  dist: "var(--border-strong)",
+  node_modules: "var(--border-strong)",
+  ".github": "var(--text-muted)",
 };
+
+const FILE_COLOR = "var(--text-muted)";
+const ROOT_COLOR = "var(--accent-struct)";
 
 const FILE_ICONS = {
   js: "JS",
@@ -102,7 +105,7 @@ function buildTree(paths) {
 
 function getNodeColor(name) {
   const lower = name.toLowerCase();
-  return FOLDER_COLORS[lower] || "#efb27f";
+  return FOLDER_COLORS[lower] || "var(--accent-struct)";
 }
 
 function getFileExt(name) {
@@ -158,7 +161,7 @@ function flattenTree(node, maxNodes = 30) {
           name: file,
           type: "file",
           depth,
-          color: "#98a5b3",
+          color: FILE_COLOR,
           size: 18,
           ext: getFileExt(file),
         });
@@ -175,7 +178,7 @@ function flattenTree(node, maxNodes = 30) {
     name: "root",
     type: "root",
     depth: 0,
-    color: "#efb27f",
+    color: ROOT_COLOR,
     size: 36,
   });
 
@@ -426,14 +429,25 @@ export default function ArchitectureGraph({ repoUrl, visible, treePaths = null }
     return { graphNodes: nodes, graphEdges: edges, positions: pos };
   }, [tree, layoutSeed]);
 
+  const hoveredNeighbors = useMemo(() => {
+    const set = new Set();
+    if (hoveredNode === null) return set;
+    set.add(hoveredNode);
+    for (const edge of graphEdges) {
+      if (edge.from === hoveredNode) set.add(edge.to);
+      if (edge.to === hoveredNode) set.add(edge.from);
+    }
+    return set;
+  }, [hoveredNode, graphEdges]);
+
   if (!visible) return null;
 
   if (loading) {
     return (
       <div className="animate-fade-in max-w-3xl mx-auto mb-8">
-        <div className="rounded-2xl border border-white/10 bg-surface-card/80 p-8 flex items-center justify-center">
-          <div className="flex items-center gap-3 text-text-muted text-sm" role="status" aria-label={t("arch.loading")}>
-            <div className="w-5 h-5 border-2 border-primary/30 border-t-primary-light rounded-full animate-spin" aria-hidden="true" />
+        <div className="rounded-2xl panel p-8 flex items-center justify-center">
+          <div className="flex items-center gap-3 text-ink-muted text-sm" role="status" aria-label={t("arch.loading")}>
+            <div className="w-5 h-5 border-2 border-line border-t-link rounded-full animate-spin" aria-hidden="true" />
             {t("arch.loading")}
           </div>
         </div>
@@ -448,25 +462,25 @@ export default function ArchitectureGraph({ repoUrl, visible, treePaths = null }
 
   return (
     <div className="animate-fade-in max-w-3xl mx-auto mb-8">
-      <div className="rounded-2xl border border-white/10 bg-surface-card/80 overflow-hidden">
+      <div className="rounded-2xl panel overflow-hidden">
         {/* Header */}
         <div className="p-5 pb-0 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-primary/15 flex items-center justify-center">
-              <svg className="w-4.5 h-4.5 text-primary-light" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <div className="w-8 h-8 rounded-lg bg-soft flex items-center justify-center">
+              <svg className="w-4.5 h-4.5 text-struct" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" />
               </svg>
             </div>
             <div>
-              <h3 className="text-sm font-bold text-text">{t("arch.title")}</h3>
-              <p className="text-[10px] text-text-muted">{t("arch.subtitle")}</p>
+              <h3 className="text-sm font-bold text-ink">{t("arch.title")}</h3>
+              <p className="text-[10px] text-ink-muted">{t("arch.subtitle")}</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 rounded-full text-[10px] bg-primary/10 text-primary-light border border-primary/20">
+            <span className="badge-status badge-struct px-2 py-0.5 rounded-full text-[10px]">
               {totalFolders} {t("arch.modules")}
             </span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] bg-accent/10 text-accent border border-accent/20">
+            <span className="chip px-2 py-0.5 rounded-full text-[10px]">
               {totalFiles} {t("arch.files")}
             </span>
             <button
@@ -474,7 +488,7 @@ export default function ArchitectureGraph({ repoUrl, visible, treePaths = null }
               onClick={handleReorganize}
               title={t("arch.clickToReorg")}
               aria-label={t("arch.reorganize")}
-              className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg text-[10px] font-semibold bg-white/[0.04] border border-white/[0.08] text-text-muted hover:text-text hover:border-primary/30 transition-all cursor-pointer"
+              className="icon-button cursor-pointer"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -485,6 +499,7 @@ export default function ArchitectureGraph({ repoUrl, visible, treePaths = null }
 
         {/* Graph */}
         <div className="p-4 flex justify-center">
+          <div className="graph-canvas rounded-xl border border-line w-full max-w-[520px]">
           <svg
             viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
             className="w-full max-w-[520px]"
@@ -493,16 +508,9 @@ export default function ArchitectureGraph({ repoUrl, visible, treePaths = null }
             aria-label={`${t("arch.chartAria")}: ${totalFolders} ${t("arch.modules")}, ${totalFiles} ${t("arch.files")}`}
           >
             <defs>
-              <filter id="glow">
-                <feGaussianBlur stdDeviation="3" result="coloredBlur" />
-                <feMerge>
-                  <feMergeNode in="coloredBlur" />
-                  <feMergeNode in="SourceGraphic" />
-                </feMerge>
-              </filter>
               <radialGradient id="centerGlow" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="rgba(239,178,127,0.15)" />
-                <stop offset="100%" stopColor="transparent" />
+                <stop offset="0%" stopColor="var(--accent-struct)" stopOpacity="0.12" />
+                <stop offset="100%" stopColor="var(--accent-struct)" stopOpacity="0" />
               </radialGradient>
             </defs>
 
@@ -516,6 +524,7 @@ export default function ArchitectureGraph({ repoUrl, visible, treePaths = null }
               if (!from || !to) return null;
 
               const isHovered = hoveredNode === edge.from || hoveredNode === edge.to;
+              const isAttenuated = hoveredNode !== null && !isHovered;
               const cp = collapseValue * animValue;
               const x1 = WIDTH / 2 + (from.x - WIDTH / 2) * cp;
               const y1 = HEIGHT / 2 + (from.y - HEIGHT / 2) * cp;
@@ -531,10 +540,10 @@ export default function ArchitectureGraph({ repoUrl, visible, treePaths = null }
                   key={i}
                   d={`M ${x1} ${y1} Q ${mx} ${my} ${x2} ${y2}`}
                   fill="none"
-                  stroke={isHovered ? "rgba(239,178,127,0.6)" : "rgba(255,255,255,0.08)"}
+                  stroke={isHovered ? "var(--graph-selected-border)" : "var(--graph-edge)"}
                   strokeWidth={isHovered ? 2 : 1}
                   className="transition-all duration-300"
-                  style={{ opacity: cp }}
+                  style={{ opacity: `calc(${cp} * ${isAttenuated ? "var(--graph-attenuate)" : 1})` }}
                 />
               );
             })}
@@ -551,6 +560,7 @@ export default function ArchitectureGraph({ repoUrl, visible, treePaths = null }
               const x = WIDTH / 2 + (pos.x - WIDTH / 2) * cp;
               const y = HEIGHT / 2 + (pos.y - HEIGHT / 2) * cp;
               const r = (node.size / 2) * (isHovered ? 1.2 : 1);
+              const isAttenuated = hoveredNode !== null && !hoveredNeighbors.has(node.id);
 
               return (
                 <g
@@ -570,7 +580,7 @@ export default function ArchitectureGraph({ repoUrl, visible, treePaths = null }
                   } : undefined}
                   onFocus={isRoot ? () => setHoveredNode(node.id) : undefined}
                   onBlur={isRoot ? () => setHoveredNode(null) : undefined}
-                  style={{ opacity: isRoot ? 1 : Math.max(0.1, cp) }}
+                  style={{ opacity: `calc(${isRoot ? 1 : Math.max(0.1, cp)} * ${isAttenuated ? "var(--graph-attenuate)" : 1})` }}
                 >
                   {/* Pulse ring for root on hover to indicate clickable */}
                   {isRoot && isHovered && !prefersReducedMotion && (
@@ -621,10 +631,9 @@ export default function ArchitectureGraph({ repoUrl, visible, treePaths = null }
                   {/* Node circle */}
                   <circle
                     cx={x} cy={y} r={r}
-                    fill={isRoot ? node.color : `${node.color}20`}
+                    fill={isRoot ? "var(--graph-selected-bg)" : `color-mix(in srgb, ${node.color} 18%, var(--graph-node-bg))`}
                     stroke={node.color}
                     strokeWidth={isRoot ? 2.5 : isHovered ? 2 : 1.5}
-                    filter={isHovered ? "url(#glow)" : undefined}
                   />
 
                   {/* Label */}
@@ -634,7 +643,7 @@ export default function ArchitectureGraph({ repoUrl, visible, treePaths = null }
                     textAnchor="middle"
                     dominantBaseline="middle"
                     className="pointer-events-none select-none"
-                    fill={isRoot ? "#090c11" : isHovered ? "#f2eadf" : "#cbd5e1"}
+                    fill={isRoot ? "var(--graph-node-text)" : "var(--graph-node-text)"}
                     fontSize={isRoot ? 10 : isFile ? 7 : 9}
                     fontWeight={isRoot || isHovered ? "bold" : "normal"}
                     fontFamily="system-ui, sans-serif"
@@ -648,7 +657,7 @@ export default function ArchitectureGraph({ repoUrl, visible, treePaths = null }
                       x={x}
                       y={y + 8}
                       textAnchor="middle"
-                      fill="#98a5b3"
+                      fill="var(--graph-node-path)"
                       fontSize={7}
                       fontFamily="system-ui, sans-serif"
                       className="pointer-events-none"
@@ -663,7 +672,7 @@ export default function ArchitectureGraph({ repoUrl, visible, treePaths = null }
                       <text
                         x={x} y={y + r + 14}
                         textAnchor="middle"
-                        fill="#98a5b3"
+                        fill="var(--graph-node-path)"
                         fontSize={9}
                         fontWeight="bold"
                         fontFamily="system-ui, sans-serif"
@@ -675,7 +684,7 @@ export default function ArchitectureGraph({ repoUrl, visible, treePaths = null }
                       <text
                         x={x} y={y + r + 26}
                         textAnchor="middle"
-                        fill="#98a5b3"
+                        fill="var(--graph-node-path)"
                         fontSize={8}
                         fontFamily="system-ui, sans-serif"
                         className="pointer-events-none"
@@ -692,14 +701,14 @@ export default function ArchitectureGraph({ repoUrl, visible, treePaths = null }
                         x={x - 50} y={y - r - 32}
                         width={100} height={22}
                         rx={6}
-                        fill="rgba(9,12,17,0.95)"
+                        fill="var(--bg-surface)"
                         stroke={node.color}
                         strokeWidth={0.5}
                       />
                       <text
                         x={x} y={y - r - 18}
                         textAnchor="middle"
-                        fill="#f2eadf"
+                        fill="var(--graph-node-text)"
                         fontSize={9}
                         fontWeight="600"
                         fontFamily="system-ui, sans-serif"
@@ -712,16 +721,17 @@ export default function ArchitectureGraph({ repoUrl, visible, treePaths = null }
               );
             })}
           </svg>
+          </div>
         </div>
 
         {/* Legend */}
-        <div className="px-5 py-3 border-t border-white/5 flex flex-wrap gap-3 text-[10px] text-text-muted">
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-primary-light" aria-hidden="true" /> {t("arch.legendFrontend")}</span>
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-accent" aria-hidden="true" /> {t("arch.legendBackend")}</span>
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-accent-green" aria-hidden="true" /> {t("arch.legendTests")}</span>
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-warning" aria-hidden="true" /> {t("arch.legendConfig")}</span>
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: "#e8a7c4" }} aria-hidden="true" /> {t("arch.legendAssets")}</span>
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: "#98a5b3" }} aria-hidden="true" /> {t("arch.legendFiles")}</span>
+        <div className="px-5 py-3 border-t border-line flex flex-wrap gap-3 text-[10px] text-ink-muted">
+          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: "var(--accent-struct)" }} aria-hidden="true" /> {t("arch.legendFrontend")}</span>
+          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: "var(--accent-primary)" }} aria-hidden="true" /> {t("arch.legendBackend")}</span>
+          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: "var(--status-info)" }} aria-hidden="true" /> {t("arch.legendTests")}</span>
+          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: "var(--status-warn)" }} aria-hidden="true" /> {t("arch.legendConfig")}</span>
+          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: "var(--text-muted)" }} aria-hidden="true" /> {t("arch.legendAssets")}</span>
+          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: "var(--border-strong)" }} aria-hidden="true" /> {t("arch.legendFiles")}</span>
         </div>
       </div>
     </div>

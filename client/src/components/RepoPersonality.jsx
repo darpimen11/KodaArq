@@ -18,8 +18,7 @@ const ARCHETYPES = [
         <path d="M12 22l4-4"></path>
       </svg>
     ),
-    color: "#efb27f",
-    gradient: "from-primary/20 to-accent/10",
+    color: "var(--accent-primary)",
   },
   {
     key: "guardian",
@@ -28,8 +27,7 @@ const ARCHETYPES = [
         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
       </svg>
     ),
-    color: "#7edb95",
-    gradient: "from-accent-green/20 to-primary/10",
+    color: "var(--accent-struct)",
   },
   {
     key: "architect",
@@ -40,8 +38,7 @@ const ARCHETYPES = [
         <line x1="9" y1="21" x2="9" y2="9"></line>
       </svg>
     ),
-    color: "#66d6c4",
-    gradient: "from-primary-light/20 to-accent/10",
+    color: "var(--accent-text)",
   },
   {
     key: "sprinter",
@@ -50,8 +47,7 @@ const ARCHETYPES = [
         <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
       </svg>
     ),
-    color: "#ffbf5f",
-    gradient: "from-warning/20 to-primary/10",
+    color: "var(--status-warn)",
   },
   {
     key: "scholar",
@@ -61,8 +57,7 @@ const ARCHETYPES = [
         <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
       </svg>
     ),
-    color: "#98a5b3",
-    gradient: "from-accent/20 to-accent-green/10",
+    color: "var(--text-muted)",
   },
   {
     key: "community",
@@ -74,10 +69,11 @@ const ARCHETYPES = [
         <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
       </svg>
     ),
-    color: "#e8a7c4",
-    gradient: "from-[#e8a7c4]/20 to-primary/10",
+    color: "var(--status-info)",
   },
 ];
+
+const withAlpha = (color, pct) => `color-mix(in srgb, ${color} ${pct}%, transparent)`;
 
 const TRAIT_KEYS = [
   "polyglot", "monolith", "social", "solo", "ancient", "fresh",
@@ -351,7 +347,7 @@ function AnimatedRing({ progress, color, size = 64 }) {
 
   return (
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden="true">
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.05)" strokeWidth={4} />
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--border-default)" strokeWidth={4} />
       <circle
         cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color}
         strokeWidth={4} strokeDasharray={`${dashLen} ${circumference - dashLen}`}
@@ -396,7 +392,7 @@ function PersonalityRadar({ dimensions, animProgress, color }) {
             return `${cx + maxR * r * Math.cos(angle)},${cy + maxR * r * Math.sin(angle)}`;
           }).join(" ")}
           fill="none"
-          stroke="rgba(255,255,255,0.06)"
+          stroke="var(--border-default)"
           strokeWidth={0.5}
         />
       ))}
@@ -410,7 +406,7 @@ function PersonalityRadar({ dimensions, animProgress, color }) {
             x1={cx} y1={cy}
             x2={cx + maxR * Math.cos(angle)}
             y2={cy + maxR * Math.sin(angle)}
-            stroke="rgba(255,255,255,0.06)"
+            stroke="var(--border-default)"
             strokeWidth={0.5}
           />
         );
@@ -419,7 +415,7 @@ function PersonalityRadar({ dimensions, animProgress, color }) {
       {/* Filled area */}
       <path
         d={polygonPath}
-        fill={`${color}18`}
+        fill={withAlpha(color, 20)}
         stroke={color}
         strokeWidth={1.5}
         className="transition-all duration-1000 ease-out"
@@ -431,7 +427,7 @@ function PersonalityRadar({ dimensions, animProgress, color }) {
           key={i}
           cx={p.x} cy={p.y} r={3}
           fill={color}
-          stroke="#090c11"
+          stroke="var(--bg-surface)"
           strokeWidth={1.5}
           className="transition-all duration-1000 ease-out"
         />
@@ -448,7 +444,7 @@ function PersonalityRadar({ dimensions, animProgress, color }) {
             x={lx} y={ly}
             textAnchor="middle"
             dominantBaseline="middle"
-            fill="#98a5b3"
+            fill="var(--text-muted)"
             fontSize={8}
             fontWeight="600"
             fontFamily="system-ui, sans-serif"
@@ -498,18 +494,18 @@ export default function RepoPersonality({ visible, repoData }) {
 
   return (
     <div className="animate-fade-in max-w-3xl mx-auto mb-8">
-      <div className={`rounded-2xl border border-white/10 bg-gradient-to-br ${archetype.gradient} bg-surface-card/80 overflow-hidden`}>
+      <div className="rounded-2xl panel overflow-hidden">
         <div className="p-6">
           {/* Title row */}
           <div className="flex items-center gap-3 mb-5">
-            <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center">
-              <svg className="w-4.5 h-4.5 text-primary-light" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <div className="w-8 h-8 rounded-lg bg-soft flex items-center justify-center">
+              <svg className="w-4.5 h-4.5 text-link" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
               </svg>
             </div>
             <div>
-              <h3 className="text-sm font-bold text-text">{t("personality.title")}</h3>
-              <p className="text-[10px] text-text-muted">{t("personality.subtitle")}</p>
+              <h3 className="text-sm font-bold text-ink">{t("personality.title")}</h3>
+              <p className="text-[10px] text-ink-muted">{t("personality.subtitle")}</p>
             </div>
           </div>
 
@@ -522,59 +518,59 @@ export default function RepoPersonality({ visible, repoData }) {
                 <div className="relative shrink-0">
                   <AnimatedRing progress={confidence * progress} color={archetype.color} size={80} />
                   <div className="absolute inset-0 flex items-center justify-center">
-                    <div style={{ color: archetype.color, filter: `drop-shadow(0 0 12px ${archetype.color}60)` }} aria-hidden="true">
+                    <div style={{ color: archetype.color, filter: `drop-shadow(0 0 8px ${withAlpha(archetype.color, 35)})` }} aria-hidden="true">
                       {archetype.icon}
                     </div>
                   </div>
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h4 className="text-lg font-extrabold text-text">{t(`archetype.${archetype.key}.label`)}</h4>
+                    <h4 className="text-lg font-extrabold text-ink">{t(`archetype.${archetype.key}.label`)}</h4>
                     <span
                       className="px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0"
                       style={{
-                        borderColor: `${archetype.color}40`,
-                        backgroundColor: `${archetype.color}15`,
+                        borderColor: withAlpha(archetype.color, 35),
+                        backgroundColor: withAlpha(archetype.color, 12),
                         color: archetype.color,
                       }}
                     >
                       {Math.round(confidence * progress)}% {t("personality.matchLabel")}
                     </span>
                   </div>
-                  <p className="text-xs text-text-muted mt-1 leading-relaxed">{t(`archetype.${archetype.key}.desc`)}</p>
+                  <p className="text-xs text-ink-muted mt-1 leading-relaxed">{t(`archetype.${archetype.key}.desc`)}</p>
                 </div>
               </div>
 
               {/* Insight box */}
-              <div className="rounded-lg bg-white/[0.03] border border-white/[0.06] p-3">
+              <div className="rounded-lg bg-subtle border border-line p-3">
                 <div className="flex items-start gap-2">
-                  <svg className="w-3.5 h-3.5 mt-0.5 text-primary-light/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <svg className="w-3.5 h-3.5 mt-0.5 text-struct" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
                   </svg>
-                  <p className="text-[11px] text-text-muted leading-relaxed italic">{t(`archetype.${archetype.key}.insight`)}</p>
+                  <p className="text-[11px] text-ink-muted leading-relaxed italic">{t(`archetype.${archetype.key}.insight`)}</p>
                 </div>
               </div>
 
               {/* Quick stats row */}
               <div className="grid grid-cols-3 gap-2">
-                <div className="rounded-lg bg-white/[0.03] border border-white/[0.06] p-2 text-center">
-                  <div className="text-[10px] text-text-muted">{t("personality.age")}</div>
-                  <div className="text-sm font-bold text-text mt-0.5">{ageLabel}</div>
+                <div className="rounded-lg bg-subtle border border-line p-2 text-center">
+                  <div className="text-[10px] text-ink-muted">{t("personality.age")}</div>
+                  <div className="text-sm font-bold text-ink mt-0.5">{ageLabel}</div>
                 </div>
-                <div className="rounded-lg bg-white/[0.03] border border-white/[0.06] p-2 text-center">
-                  <div className="text-[10px] text-text-muted">{t("personality.size")}</div>
-                  <div className="text-sm font-bold text-text mt-0.5">{sizeLabel}</div>
+                <div className="rounded-lg bg-subtle border border-line p-2 text-center">
+                  <div className="text-[10px] text-ink-muted">{t("personality.size")}</div>
+                  <div className="text-sm font-bold text-ink mt-0.5">{sizeLabel}</div>
                 </div>
-                <div className="rounded-lg bg-white/[0.03] border border-white/[0.06] p-2 text-center">
-                  <div className="text-[10px] text-text-muted">{t("personality.lastPush")}</div>
-                  <div className="text-sm font-bold text-text mt-0.5">{pushLabel}</div>
+                <div className="rounded-lg bg-subtle border border-line p-2 text-center">
+                  <div className="text-[10px] text-ink-muted">{t("personality.lastPush")}</div>
+                  <div className="text-sm font-bold text-ink mt-0.5">{pushLabel}</div>
                 </div>
               </div>
 
               {/* Traits */}
               {traits.length > 0 && (
                 <div>
-                  <h5 className="text-[10px] uppercase tracking-wider text-text-muted mb-2 font-semibold">{t("personality.traitsTitle")}</h5>
+                  <h5 className="text-[10px] uppercase tracking-wider text-ink-muted mb-2 font-semibold">{t("personality.traitsTitle")}</h5>
                   <div className="flex flex-wrap gap-1.5">
                     {traits.map((traitKey) => {
                       const icon = TRAIT_ICONS[traitKey];
@@ -584,11 +580,11 @@ export default function RepoPersonality({ visible, repoData }) {
                           key={traitKey}
                           tabIndex={0}
                           aria-label={`${t(`trait.${traitKey}`)}: ${t(`trait.${traitKey}.desc`)}`}
-                          className="group relative flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-xs text-text-muted hover:text-text hover:border-white/20 transition-all cursor-default"
+                          className="group relative flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-subtle border border-line text-xs text-ink-muted hover:text-ink hover:border-line-strong transition-all cursor-default"
                         >
                           <span aria-hidden="true">{icon}</span>
                           <span className="font-medium">{t(`trait.${traitKey}`)}</span>
-                          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-1.5 rounded-lg bg-surface/95 border border-white/10 text-[10px] text-text-muted opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity pointer-events-none shadow-xl z-10 w-max max-w-[220px] whitespace-normal">
+                          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-1.5 rounded-lg bg-surface border border-line-strong text-[10px] text-ink-muted opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity pointer-events-none z-10 w-max max-w-[220px] whitespace-normal">
                             {t(`trait.${traitKey}.desc`)}
                           </div>
                         </div>
@@ -608,7 +604,7 @@ export default function RepoPersonality({ visible, repoData }) {
 
               {/* Dimension breakdown with bars */}
               <div className="space-y-2">
-                <h5 className="text-[10px] uppercase tracking-wider text-text-muted font-semibold">{t("personality.dimensionsTitle")}</h5>
+                <h5 className="text-[10px] uppercase tracking-wider text-ink-muted font-semibold">{t("personality.dimensionsTitle")}</h5>
                 {DIMENSION_KEYS.map((dimKey) => {
                   const val = Math.round(dimensions[dimKey] * progress);
                   return (
@@ -618,28 +614,28 @@ export default function RepoPersonality({ visible, repoData }) {
                       aria-label={`${t(`dim.${dimKey}`)}: ${val}%. ${t(`dim.${dimKey}.desc`)}`}
                       className="group relative flex items-center gap-2"
                     >
-                      <span className="text-[10px] font-bold w-5 text-center text-text-muted" aria-hidden="true">{t(`dim.${dimKey}`).slice(0, 3).toUpperCase()}</span>
-                      <span className="text-[10px] text-text-muted w-20 truncate">{t(`dim.${dimKey}`)}</span>
-                      <div className="flex-1 h-1.5 rounded-full bg-white/5 overflow-hidden">
+                      <span className="text-[10px] font-bold w-5 text-center text-ink-muted" aria-hidden="true">{t(`dim.${dimKey}`).slice(0, 3).toUpperCase()}</span>
+                      <span className="text-[10px] text-ink-muted w-20 truncate">{t(`dim.${dimKey}`)}</span>
+                      <div className="flex-1 h-1.5 rounded-full bg-elevated overflow-hidden">
                         <div
                           className="h-full rounded-full transition-all duration-1000 ease-out"
                           style={{
                             width: `${val}%`,
-                            backgroundColor: val > 60 ? archetype.color : `${archetype.color}60`,
+                            backgroundColor: val > 60 ? archetype.color : withAlpha(archetype.color, 55),
                           }}
                         />
                       </div>
-                      <span className={`text-[10px] w-7 text-right font-mono ${val > 60 ? "text-text font-bold" : "text-text-muted"}`}>
+                      <span className={`text-[10px] w-7 text-right font-mono ${val > 60 ? "text-ink font-bold" : "text-ink-muted"}`}>
                         {val}%
                       </span>
                       {/* Tooltip */}
-                      <div className="absolute bottom-full left-0 mb-2 px-3 py-2 rounded-lg bg-surface/95 border border-white/10 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity pointer-events-none shadow-xl z-20 w-52">
+                      <div className="absolute bottom-full left-0 mb-2 px-3 py-2 rounded-lg bg-surface border border-line-strong opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity pointer-events-none z-20 w-52">
                         <div className="flex items-center gap-2 mb-1">
                           <span style={{ color: archetype.color }} aria-hidden="true">{DIMENSION_ICONS[dimKey]}</span>
-                          <span className="text-xs font-bold text-text">{t(`dim.${dimKey}`)}</span>
+                          <span className="text-xs font-bold text-ink">{t(`dim.${dimKey}`)}</span>
                           <span className="text-[10px] font-bold" style={{ color: archetype.color }}>{val}%</span>
                         </div>
-                        <p className="text-[10px] text-text-muted leading-relaxed">{t(`dim.${dimKey}.desc`)}</p>
+                        <p className="text-[10px] text-ink-muted leading-relaxed">{t(`dim.${dimKey}.desc`)}</p>
                       </div>
                     </div>
                   );
@@ -649,8 +645,8 @@ export default function RepoPersonality({ visible, repoData }) {
           </div>
 
           {/* Bottom: Archetype comparison bars */}
-          <div className="mt-5 pt-4 border-t border-white/[0.06]">
-            <h5 className="text-[10px] uppercase tracking-wider text-text-muted font-semibold mb-2">{t("personality.comparisonTitle")}</h5>
+          <div className="mt-5 pt-4 border-t border-line">
+            <h5 className="text-[10px] uppercase tracking-wider text-ink-muted font-semibold mb-2">{t("personality.comparisonTitle")}</h5>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2">
               {ARCHETYPES.map((arch) => {
                 const score = personality.scores[arch.key] || 0;
@@ -668,30 +664,30 @@ export default function RepoPersonality({ visible, repoData }) {
                     <span className="w-4 text-center cursor-help [&>svg]:w-4 [&>svg]:h-4" style={{ color: arch.color }} aria-hidden="true">
                       {arch.icon}
                     </span>
-                    <div className="flex-1 h-1.5 rounded-full bg-white/5 overflow-hidden">
+                    <div className="flex-1 h-1.5 rounded-full bg-elevated overflow-hidden">
                       <div
                         className="h-full rounded-full transition-all duration-1000 ease-out"
                         style={{
                           width: `${pct * progress}%`,
-                          backgroundColor: isTop ? arch.color : `${arch.color}60`,
+                          backgroundColor: isTop ? arch.color : withAlpha(arch.color, 55),
                         }}
                       />
                     </div>
-                    <span className={`text-[10px] w-6 text-right ${isTop ? "text-text font-bold" : "text-text-muted"}`}>
+                    <span className={`text-[10px] w-6 text-right ${isTop ? "text-ink font-bold" : "text-ink-muted"}`}>
                       {Math.round(score)}
                     </span>
                     {/* Tooltip */}
-                    <div className="absolute bottom-full left-0 mb-2 px-3 py-2 rounded-lg bg-surface/95 border border-white/10 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity pointer-events-none shadow-xl z-20 w-48">
+                    <div className="absolute bottom-full left-0 mb-2 px-3 py-2 rounded-lg bg-surface border border-line-strong opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity pointer-events-none z-20 w-48">
                       <div className="flex items-center gap-2 mb-1">
                         <div className="w-4 h-4 [&>svg]:w-4 [&>svg]:h-4" style={{ color: arch.color }} aria-hidden="true">
                           {arch.icon}
                         </div>
-                        <span className="text-xs font-bold text-text">{t(`archetype.${arch.key}.label`)}</span>
-                        {isTop && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-accent-green/20 text-accent-green font-bold">{t("personality.top")}</span>}
+                        <span className="text-xs font-bold text-ink">{t(`archetype.${arch.key}.label`)}</span>
+                        {isTop && <span className="text-[10px] px-1.5 py-0.5 rounded-full badge-status badge-ok font-bold">{t("personality.top")}</span>}
                       </div>
-                      <p className="text-[10px] text-text-muted leading-relaxed">{t(`archetype.${arch.key}.desc`)}</p>
-                      <div className="mt-1.5 text-[10px] text-text-muted">
-                        {t("personality.scoreLabel")}: <span className="font-bold text-text">{Math.round(score)}</span> {t("personality.pointsLabel")}
+                      <p className="text-[10px] text-ink-muted leading-relaxed">{t(`archetype.${arch.key}.desc`)}</p>
+                      <div className="mt-1.5 text-[10px] text-ink-muted">
+                        {t("personality.scoreLabel")}: <span className="font-bold text-ink">{Math.round(score)}</span> {t("personality.pointsLabel")}
                       </div>
                     </div>
                   </div>

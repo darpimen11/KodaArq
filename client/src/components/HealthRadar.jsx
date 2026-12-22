@@ -15,15 +15,16 @@ const DIMENSION_KEYS = [
   { key: "maintenance" },
 ];
 
-// KodaArq palette tokens (kept in sync with index.css)
+// KodaArq semantic palette tokens (resolved from index.css so both themes work).
 const PALETTE = {
-  primary: "#a85a2a",
-  primaryLight: "#efb27f",
-  accentGreen: "#7edb95",
-  warning: "#ffbf5f",
-  danger: "#f87171",
-  text: "#f2eadf",
-  textMuted: "#98a5b3",
+  struct: "var(--accent-struct)",
+  ok: "var(--status-ok)",
+  warn: "var(--status-warn)",
+  danger: "var(--status-danger)",
+  grid: "var(--border-default)",
+  text: "var(--text-primary)",
+  textMuted: "var(--text-muted)",
+  surface: "var(--bg-surface)",
 };
 
 function computeScores(repoData) {
@@ -149,7 +150,7 @@ export default function HealthRadar({ repoData }) {
   });
 
   // Overall score color
-  const scoreColor = overall >= 75 ? PALETTE.accentGreen : overall >= 50 ? PALETTE.warning : overall >= 25 ? PALETTE.primaryLight : PALETTE.danger;
+  const scoreColor = overall >= 75 ? PALETTE.ok : overall >= 50 ? PALETTE.warn : PALETTE.danger;
   const chartLabel = `${t("health.chartLabel")}: ${t("health.score")} ${overall}/100 — ${labels
     .map((l) => `${l.label} ${l.score}`)
     .join(", ")}`;
@@ -171,7 +172,7 @@ export default function HealthRadar({ repoData }) {
               key={i}
               points={pts}
               fill="none"
-              stroke="rgba(255,255,255,0.06)"
+              stroke={PALETTE.grid}
               strokeWidth={1}
             />
           ))}
@@ -179,14 +180,14 @@ export default function HealthRadar({ repoData }) {
           {DIMENSION_KEYS.map((_, i) => {
             const p = polarToCartesian(cx, cy, maxR, i * angleStep);
             return (
-              <line key={i} x1={cx} y1={cy} x2={p.x} y2={p.y} stroke="rgba(255,255,255,0.06)" strokeWidth={1} />
+              <line key={i} x1={cx} y1={cy} x2={p.x} y2={p.y} stroke={PALETTE.grid} strokeWidth={1} />
             );
           })}
           {/* Data area */}
           <polygon
             points={dataPolygon}
-            fill="rgba(168, 90, 42, 0.18)"
-            stroke={PALETTE.primaryLight}
+            fill="color-mix(in srgb, var(--accent-struct) 18%, transparent)"
+            stroke={PALETTE.struct}
             strokeWidth={2}
             strokeLinejoin="round"
             className="transition-all duration-300"
@@ -201,8 +202,8 @@ export default function HealthRadar({ repoData }) {
                 cx={p.x}
                 cy={p.y}
                 r={isHov ? 5 : 3.5}
-                fill={isHov ? PALETTE.primaryLight : PALETTE.primary}
-                stroke="#090c11"
+                fill={isHov ? PALETTE.text : PALETTE.struct}
+                stroke={PALETTE.surface}
                 strokeWidth={2}
                 className="transition-all duration-200 cursor-pointer"
                 onMouseEnter={() => setHoveredDim(dim.key)}
@@ -229,7 +230,7 @@ export default function HealthRadar({ repoData }) {
                   y={l.y + 8}
                   textAnchor="middle"
                   className="text-[11px] font-bold transition-colors duration-200"
-                  style={{ fill: isHov ? PALETTE.primaryLight : PALETTE.textMuted }}
+                  style={{ fill: isHov ? PALETTE.struct : PALETTE.textMuted }}
                 >
                   {Math.round(l.score * progress)}
                 </text>
@@ -242,7 +243,7 @@ export default function HealthRadar({ repoData }) {
           <span className="text-2xl font-black leading-none" style={{ color: scoreColor }}>
             {Math.round(overall * progress)}
           </span>
-          <span className="text-[10px] text-text-muted mt-0.5 uppercase tracking-wider">{t("health.score")}</span>
+          <span className="text-[10px] text-ink-muted mt-0.5 uppercase tracking-wider">{t("health.score")}</span>
         </div>
       </div>
     </div>

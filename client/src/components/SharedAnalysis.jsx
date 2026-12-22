@@ -10,13 +10,13 @@ function SkeletonCards() {
       {[1, 2, 3].map((i) => (
         <div
           key={i}
-          className="rounded-xl border border-white/5 bg-surface-card/60 p-5 animate-fade-in"
+          className="rounded-xl panel p-5 animate-fade-in"
         >
-          <div className="h-4 w-1/3 bg-white/5 rounded mb-3" />
+          <div className="h-4 w-1/3 skeleton mb-3" />
           <div className="space-y-2">
-            <div className="h-3 w-full bg-white/5 rounded" />
-            <div className="h-3 w-5/6 bg-white/5 rounded" />
-            <div className="h-3 w-2/3 bg-white/5 rounded" />
+            <div className="h-3 w-full skeleton" />
+            <div className="h-3 w-5/6 skeleton" />
+            <div className="h-3 w-2/3 skeleton" />
           </div>
         </div>
       ))}
@@ -60,13 +60,13 @@ function SharedAnalysis({ shareId }) {
   // ---------- Loading ----------
   if (loading) {
     return (
-      <main className="min-h-screen bg-surface text-text" role="status" aria-live="polite" aria-busy="true">
+      <main className="min-h-screen bg-canvas text-ink" role="status" aria-live="polite" aria-busy="true">
         <span className="sr-only">{t('shared.loading')}</span>
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
           {/* Header skeleton */}
           <div className="mb-8">
-            <div className="h-6 w-40 bg-white/5 rounded mb-2" />
-            <div className="h-4 w-64 bg-white/5 rounded" />
+            <div className="h-6 w-40 skeleton mb-2" />
+            <div className="h-4 w-64 skeleton" />
           </div>
           <SkeletonCards />
         </div>
@@ -77,14 +77,14 @@ function SharedAnalysis({ shareId }) {
   // ---------- Error / 404 ----------
   if (error || !data) {
     return (
-      <main className="min-h-screen bg-surface text-text flex items-center justify-center px-4">
+      <main className="min-h-screen bg-canvas text-ink flex items-center justify-center px-4">
         <div
           role="alert"
-          className="rounded-xl border border-white/10 bg-surface-card/80 p-8 max-w-md w-full text-center space-y-4 animate-fade-in"
+          className="rounded-xl modal-panel p-8 max-w-md w-full text-center space-y-4 animate-fade-in"
         >
           {/* Warning icon */}
           <svg
-            className="mx-auto w-10 h-10 text-text-muted"
+            className="mx-auto w-10 h-10 text-ink-muted"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -98,17 +98,17 @@ function SharedAnalysis({ shareId }) {
             />
           </svg>
 
-          <h1 className="text-lg font-semibold text-text">
+          <h1 className="text-lg font-semibold text-ink">
             {t('shared.notFoundTitle')}
           </h1>
 
-          <p className="text-sm text-text-muted">
+          <p className="text-sm text-ink-muted">
             {t('shared.notFoundDesc')}
           </p>
 
           <a
             href="/"
-            className="inline-flex items-center gap-2 mt-2 min-h-11 px-4 py-2 rounded-lg text-sm font-medium bg-primary hover:bg-primary-dark text-white transition-colors"
+            className="btn-primary mt-2"
           >
             {t('shared.backHome')}
           </a>
@@ -123,24 +123,28 @@ function SharedAnalysis({ shareId }) {
     .replace(/\/+$/, "");
 
   return (
-    <main className="min-h-screen bg-surface text-text">
+    <main className="min-h-screen bg-canvas text-ink">
       {/* Header */}
       <header className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
           <div>
-            <a href="/" className="inline-flex items-center min-h-11 mb-1">
-              <span className="text-xl font-bold bg-gradient-to-r from-primary-light to-accent bg-clip-text text-transparent">
-                {BRAND.name}
+            <a href="/" className="inline-flex items-center gap-2 min-h-11 mb-1" aria-label={BRAND.name}>
+              <picture>
+                <source srcSet="/logo-k.webp" type="image/webp" />
+                <img src="/logo-k.png" alt="" width="28" height="28" className="h-7 w-7 object-contain" />
+              </picture>
+              <span className="text-xl font-bold font-display tracking-tight">
+                <span className="text-ink">{BRAND.name.slice(0, 4)}</span><span className="text-link">{BRAND.name.slice(4)}</span>
               </span>
             </a>
-            <p className="text-sm text-text-muted truncate max-w-md" title={data.repoUrl}>
+            <p className="text-sm text-ink-muted truncate max-w-md" title={data.repoUrl}>
               {data.repoUrl}
             </p>
           </div>
 
           <a
             href="/"
-            className="inline-flex items-center gap-2 min-h-11 px-4 py-2 rounded-lg text-sm font-medium bg-primary hover:bg-primary-dark text-white transition-colors whitespace-nowrap"
+            className="btn-primary whitespace-nowrap"
           >
             {t('shared.tryApp')}
             <svg

@@ -74,7 +74,7 @@ function ShareAnalysis({ analysis, repoUrl, analysisScope = null, fallback = fal
       <span
         role="status"
         aria-live="polite"
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-accent-green bg-accent-green/10 border border-accent-green/20 animate-fade-in"
+        className="badge-status badge-ok items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium animate-fade-in inline-flex"
       >
         <svg
           className="w-3.5 h-3.5"
@@ -100,7 +100,7 @@ function ShareAnalysis({ analysis, repoUrl, analysisScope = null, fallback = fal
         title={t('share.expiresNote')}
         aria-label={t('share.shareAria')}
         aria-busy={state === 'loading'}
-        className={`flex min-h-11 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer bg-surface-light/80 border border-white/10 text-text-muted hover:text-text hover:border-white/20 hover:bg-surface-light ${
+        className={`btn-secondary ${
           state === 'loading' ? 'opacity-60 cursor-wait' : ''
         }`}
       >
@@ -151,7 +151,7 @@ function ShareAnalysis({ analysis, repoUrl, analysisScope = null, fallback = fal
         <span
           role="alert"
           aria-live="assertive"
-          className="absolute top-full mt-1 right-0 whitespace-nowrap text-xs text-danger bg-danger/10 border border-danger/20 rounded-md px-2 py-1 animate-fade-in"
+          className="absolute top-full mt-1 right-0 whitespace-nowrap text-xs text-danger bg-surface border border-danger/30 rounded-md px-2 py-1 animate-fade-in"
         >
           {errorMsg}
         </span>
