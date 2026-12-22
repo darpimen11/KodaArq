@@ -1,5 +1,6 @@
 import axios from "axios";
 import { SERVICE_BRAND } from "./brand.js";
+import { normalizeAnalysisText } from "./analysisNormalizer.js";
 
 export class GeminiService {
     constructor() {
@@ -163,126 +164,28 @@ export class GeminiService {
             "## SUGESTOES_MELHORIA",
             "## TAREFAS_INICIANTES",
             "",
-            "QUALITY REQUIREMENTS:",
-            "- Explain only architecture evidenced by sampled files and state important unknowns.",
-            "- Separate confirmed dependencies from languages inferred from GitHub metadata.",
-            "- Give concrete evidence and file paths for code-level strengths and weaknesses.",
-            "- Prioritize correctness, security, reliability, maintainability, and user impact.",
-            "- Propose actionable tasks grounded in inspected files; do not invent issue history.",
-            "- Name inspected files near the beginning.",
-            "- If only configuration or documentation was retrieved, say implementation-level conclusions are limited.",
+            "QUALITY REQUIREMENTS (produce a professional, evidence-grounded engineering review):",
+            "- Start with a concise list of the inspected files and state the main architectural finding in 2-4 sentences.",
+            "- Describe the architecture only from sampled files: purpose, entry points, request/data flow, module boundaries, and explicit unknowns. Mark each claim as [Observed] or [Inferred].",
+            "- For STACK, separate dependencies confirmed by manifests or imports from languages/technologies inferred from GitHub metadata or filenames. Include versions only when visible.",
+            "- For PONTOS_FORTES and PONTOS_FRACOS, give 4-6 specific bullets. Each bullet must cite an inspected file path (and line number when visible), explain why it matters, and state the practical impact. Avoid generic praise or filler.",
+            "- For SUGESTOES_MELHORIA, prioritize each recommendation as High, Medium, or Low with impact/effort, cite the relevant file path, and describe the concrete change. Prioritize correctness, security, reliability, maintainability, and user impact.",
+            "- For TAREFAS_INICIANTES, give 4-6 concrete starter tasks tied to inspected files, with a clear first step and a simple definition of done.",
+            "- Do not invent frameworks, databases, APIs, tests, issue history, or performance numbers. If evidence is missing, say what is unknown and what would need to be inspected next.",
+            "- Treat README claims as unverified documentation, not proof of implementation.",
+            "- If only configuration or documentation was retrieved, say that implementation-level conclusions are limited.",
+            "- Keep the report dense and useful: no preamble, no repetition between sections, no unverifiable claims.",
             "- " + languageInstruction,
             "",
-            "Start directly with ## RESUMO_ARQUITETURAL.",
+            "Start directly with ## RESUMO_ARQUITETURAL and use exactly the six ## section headers above.",
         ].join("\n");
     }
 
     /**
      * Post-process Gemini output to normalize headers into the expected ## SECTION_KEY format.
-     * Handles: ### 1. Resumo Arquitetural, **Resumo Arquitetural**, ## Resumo Arquitetural, etc.
      */
     normalizeAnalysis(text) {
-        if (!text) return text;
-
-        // Map of possible variations → canonical key
-        const SECTION_MAP = {
-            resumo_arquitetural: "RESUMO_ARQUITETURAL",
-            resumo: "RESUMO_ARQUITETURAL",
-            arquitetural: "RESUMO_ARQUITETURAL",
-            arquitetura: "RESUMO_ARQUITETURAL",
-            visao_geral: "RESUMO_ARQUITETURAL",
-            overview: "RESUMO_ARQUITETURAL",
-            stack: "STACK",
-            tecnologias: "STACK",
-            tech_stack: "STACK",
-            stack_tecnologica: "STACK",
-            pilha_tecnologica: "STACK",
-            pontos_fortes: "PONTOS_FORTES",
-            fortes: "PONTOS_FORTES",
-            strengths: "PONTOS_FORTES",
-            pontos_fracos: "PONTOS_FRACOS",
-            fracos: "PONTOS_FRACOS",
-            weaknesses: "PONTOS_FRACOS",
-            fraquezas: "PONTOS_FRACOS",
-            sugestoes_melhoria: "SUGESTOES_MELHORIA",
-            sugestoes: "SUGESTOES_MELHORIA",
-            melhorias: "SUGESTOES_MELHORIA",
-            suggestions: "SUGESTOES_MELHORIA",
-            recomendacoes: "SUGESTOES_MELHORIA",
-            tarefas_iniciantes: "TAREFAS_INICIANTES",
-            tarefas: "TAREFAS_INICIANTES",
-            iniciantes: "TAREFAS_INICIANTES",
-            good_first_issues: "TAREFAS_INICIANTES",
-            beginner_tasks: "TAREFAS_INICIANTES",
-        };
-
-        const normalize = (str) =>
-            str
-                .toLowerCase()
-                .normalize("NFD")
-                .replace(/[\u0300-\u036f]/g, "")   // strip accents
-                .replace(/[^a-z0-9]+/g, "_")       // non-alphanum → underscore
-                .replace(/^_|_$/g, "");             // trim underscores
-
-        // Universal header regex: matches ##, ###, ####, bold, numbered, or combos
-        // e.g. "### 1. Resumo Arquitetural", "**Stack Tecnológica**", "## 2 - Pontos Fortes"
-        const headerRegex = /^(#{2,4}\s*)?(\d+[\.\)\-]\s*)?(\*{2})?([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ\s_/\-]+?)(\*{2})?\s*$/;
-
-        const lines = text.split("\n");
-        const result = [];
-        let usedKeys = new Set();
-
-        for (let i = 0; i < lines.length; i++) {
-            const line = lines[i];
-            const trimmed = line.trim();
-
-            // Skip --- separators
-            if (/^-{3,}$/.test(trimmed)) continue;
-
-            // Try to match as a section header
-            const match = trimmed.match(headerRegex);
-            if (match) {
-                const headerText = match[4].trim();
-                const normalizedKey = normalize(headerText);
-
-                // Check if it maps to a known section
-                let canonicalKey = null;
-                // Direct match
-                if (SECTION_MAP[normalizedKey]) {
-                    canonicalKey = SECTION_MAP[normalizedKey];
-                } else {
-                    // Partial match — check if any map key is contained in the normalized text
-                    for (const [mapKey, mapVal] of Object.entries(SECTION_MAP)) {
-                        if (normalizedKey.includes(mapKey) || mapKey.includes(normalizedKey)) {
-                            canonicalKey = mapVal;
-                            break;
-                        }
-                    }
-                }
-
-                if (canonicalKey && !usedKeys.has(canonicalKey)) {
-                    usedKeys.add(canonicalKey);
-                    result.push(`## ${canonicalKey}`);
-                    continue;
-                }
-            }
-
-            // Remove any preamble text before the first ## section
-            if (usedKeys.size === 0 && !trimmed.startsWith("## ")) {
-                continue; // skip preamble
-            }
-
-            result.push(line);
-        }
-
-        const normalized = result.join("\n").trim();
-
-        // If normalization stripped everything or didn't find any sections, return original
-        if (!normalized || usedKeys.size === 0) {
-            return text;
-        }
-
-        return normalized;
+        return normalizeAnalysisText(text);
     }
 
     async generateAnalysis(prompt, lang = "en") {

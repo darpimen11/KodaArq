@@ -1,8 +1,10 @@
 import { applyApiHeaders, buildAiUnavailablePayload } from "../server/services/apiResponses.js";
 import { getAiAvailability } from "../server/services/serviceState.js";
 import { OpenRouterService } from "../server/services/openrouter.js";
+import { AgentRouterService } from "../server/services/agentrouter.js";
 
 const openRouterService = new OpenRouterService();
+const agentRouterService = new AgentRouterService();
 
 export default async function handler(req, res) {
     applyApiHeaders(res, req);
@@ -18,8 +20,9 @@ export default async function handler(req, res) {
     const lang = req.query?.lang === "pt" ? "pt" : "en";
     const availability = await getAiAvailability();
     const hasOpenRouterFallback = openRouterService.isConfigured();
+    const hasAgentRouterFallback = agentRouterService.isConfigured();
 
-    if (availability.available || hasOpenRouterFallback) {
+    if (availability.available || hasOpenRouterFallback || hasAgentRouterFallback) {
         return res.status(200).json({
             ok: true,
             serviceUnavailable: null,

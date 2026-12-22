@@ -1,6 +1,7 @@
 import { GitHubService } from "../services/github.js";
 import { GeminiService } from "../services/gemini.js";
 import { OpenRouterService } from "../services/openrouter.js";
+import { AgentRouterService } from "../services/agentrouter.js";
 import { buildAiUnavailablePayload, isOriginAllowed } from "../services/apiResponses.js";
 import { buildClientVisuals } from "../services/clientVisuals.js";
 import { acquireRequestGuard } from "../services/requestGuards.js";
@@ -9,12 +10,13 @@ import { getAiAvailability, markAiUnavailable } from "../services/serviceState.j
 const githubService = new GitHubService();
 const geminiService = new GeminiService();
 const openRouterService = new OpenRouterService();
+const agentRouterService = new AgentRouterService();
 
 function getErrorHint(status, isAiError = false) {
     switch (status) {
         case 400: return "Use uma URL pública válida do GitHub no formato https://github.com/owner/repo.";
         case 401: return isAiError
-            ? "Chave de API do provedor de IA inválida ou sem créditos (Google/OpenRouter)."
+            ? "Chave de API do provedor de IA inválida ou sem créditos (Google/OpenRouter/AgentRouter)."
             : "Chave do GitHub (GITHUB_TOKEN) inválida configurada no backend.";
         case 403: return "Acesso negado pela API. Verifique as credenciais e permissões.";
         case 404: return "Repositório ou recurso não encontrado.";
@@ -42,7 +44,8 @@ function isAiProviderError(error) {
     const message = String(error?.response?.data?.error?.message || error?.message || "").toLowerCase();
     return requestUrl.includes("generativelanguage.googleapis.com") ||
         requestUrl.includes("openrouter.ai") ||
-        ["gemini", "claude", "anthropic", "openai", "openrouter"].some((term) => message.includes(term));
+        requestUrl.includes("agentrouter.org") ||
+        ["gemini", "claude", "anthropic", "openai", "openrouter", "agentrouter", "deepseek"].some((term) => message.includes(term));
 }
 
 function isAiQuotaError(error) {
@@ -86,7 +89,8 @@ export async function analyzeRepository(req, res) {
 
     const availability = await getAiAvailability();
     const openRouterEnabled = openRouterService.isConfigured();
-    if (!availability.available && !openRouterEnabled) {
+    const agentRouterEnabled = agentRouterService.isConfigured();
+    if (!availability.available && !openRouterEnabled && !agentRouterEnabled) {
         return res.status(503).json(buildAiUnavailablePayload(lang, availability));
     }
 
@@ -134,6 +138,22 @@ export async function analyzeRepository(req, res) {
         prompt = geminiService.buildPrompt(
             repoData, languages, readmeContent, repoInfo.tree, repoInfo.sourceFiles, lang
         );
+
+        if (agentRouterEnabled) {
+            try {
+                const analysis = await agentRouterService.generateAnalysis(prompt, lang);
+                return res.json({
+                    analysis, analysisScope, fallback: false, provider: "agentrouter",
+                    serviceUnavailable: null, ...visuals,
+                });
+            } catch (agentRouterError) {
+                console.error("[analyze] AgentRouter failed, trying fallback providers:", {
+                    message: String(agentRouterError?.message || "unknown").slice(0, 200),
+                    status: agentRouterError?.response?.status || agentRouterError?.status || null,
+                });
+            }
+        }
+
         if (!availability.available && openRouterEnabled) {
             const analysis = await openRouterService.generateAnalysis(prompt, lang);
             return res.json({

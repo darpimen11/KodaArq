@@ -18,18 +18,17 @@ KodaArq is a web application that reviews a **bounded sample of up to 8 files** 
 - **Beginner Tasks** — Possible entry points for new contributors
 - **Report workspace** — Navigable sections, a collapsible file-inspection manifest, and clear disclosure when a cached result lacks evidence scope
 
-## Powered by Gemini + OpenRouter failover
+## Powered by AgentRouter (DeepSeek) + Gemini/OpenRouter failover
 
-KodaArq uses Gemini as the default provider for repository analysis. The backend features **automatic model discovery and fallback** — it detects which Gemini models are available on your API key and selects a compatible model:
+KodaArq can use **AgentRouter** as its primary analysis provider with the `deepseek-v4.1-flash` model (OpenAI-compatible chat endpoint). When `AGENTROUTER_API_KEY` is configured, the server sends the bounded repository sample there first.
 
-| Priority | Model | Use Case |
-|----------|-------|----------|
-| 1st | **Gemini 2.5 Flash** | Default high-quality analysis |
-| 2nd | Gemini 2.5 Pro | Preferred when configured or discovered |
-| 3rd | Gemini 2.0 Flash | Lightweight fallback |
-| 4th | Gemini 1.5 Flash / Pro | Compatibility fallback |
+| Priority | Provider / Model | Use Case |
+|----------|------------------|----------|
+| 1st | **AgentRouter · `deepseek-v4.1-flash`** | Primary analysis when `AGENTROUTER_API_KEY` is configured |
+| 2nd | Gemini 2.5 Flash / discovered models | Fallback when AgentRouter is unavailable and `GEMINI_API_KEY` is configured |
+| 3rd | OpenRouter (`OPENROUTER_MODEL` / `openrouter/auto`) | Last-resort fallback when configured |
 
-If Gemini is temporarily unavailable or quota-limited, KodaArq can switch to **OpenRouter** when `OPENROUTER_API_KEY` is configured.
+AgentRouter’s gateway only accepts allow-listed client User-Agents; the default `AGENTROUTER_USER_AGENT=opencode/1.0` matches its documented OpenCode integration and can be overridden via environment. Model and API URL can be changed with `AGENTROUTER_MODEL` and `AGENTROUTER_API_URL`. If the configured provider/model does not respond successfully, KodaArq falls back to the next configured provider or returns the clearly labeled metadata-only fallback instead of forcing a broken result.
 
 Provider discovery and failover improve resilience, but do not guarantee availability. If AI generation is unavailable, the app labels the result as a metadata-only fallback instead of presenting it as a completed code review.
 
@@ -61,7 +60,7 @@ These visuals are derived from GitHub metadata and sampled tree paths; they are 
 | Layer | Technologies |
 |-------|-------------|
 | Frontend | React 19, Vite 7.3, TailwindCSS v4, pure SVG |
-| Backend | Express 5, Google Gemini AI (default) + OpenRouter failover, GitHub REST API |
+| Backend | Express 5, AgentRouter DeepSeek (primary) + Gemini/OpenRouter failover, GitHub REST API |
 | Deploy | Vercel (serverless functions) |
 | Performance | React.lazy code-splitting, shared API data with short-lived cache, self-hosted fonts, inlined CSS, Vercel Speed Insights |
 | Accessibility | WCAG landmarks, ARIA labels, keyboard-friendly charts, focus-visible, reduced motion |
@@ -75,13 +74,12 @@ These visuals are derived from GitHub metadata and sampled tree paths; they are 
 ```bash
 cd server
 npm install
-# Create .env with your Gemini API key
-echo "GEMINI_API_KEY=your_gemini_api_key_here" > .env
-# Optional: specify a preferred model
-echo "GEMINI_MODEL=gemini-2.5-flash" >> .env
-# Optional: enable automatic OpenRouter fallback when Gemini fails
-echo "OPENROUTER_API_KEY=your_openrouter_api_key_here" >> .env
-echo "OPENROUTER_MODEL=openrouter/auto" >> .env
+# Primary provider: AgentRouter (DeepSeek 4.1 Flash)
+echo "AGENTROUTER_API_KEY=your_agentrouter_api_key_here" > .env
+echo "AGENTROUTER_MODEL=deepseek-v4.1-flash" >> .env
+# Optional fallbacks
+# echo "GEMINI_API_KEY=your_gemini_api_key_here" >> .env
+# echo "OPENROUTER_API_KEY=your_openrouter_api_key_here" >> .env
 node index.js
 ```
 
