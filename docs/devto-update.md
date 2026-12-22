@@ -11,7 +11,8 @@ O RepoLens AI passou a chamar-se **KodaArq**. Mais do que uma mudança de nome, 
 - Nova identidade KodaArq, tagline honesta e metadados (title, description, Open Graph, Twitter Card, JSON-LD, favicon SVG, OG 1200×630).
 - Migração idempotente de `localStorage`/cookie/eventos antigos para as chaves KodaArq, sem perder idioma, histórico ou quota.
 - Remoção de referências ao desafio Copilot e de promessas absolutas como “any repository”, “deep analysis” ou “in seconds”.
-- Tema **dark-only** assumido e documentado, com `color-scheme: dark`.
+- Design system KodaArq com tokens semânticos (slate, azul de marca contido, teal para análise/estrutura) e **dark por defeito com paridade light**, sem flash no carregamento e com alternador no header.
+- Novo logo: ícone `K` em gradiente (PNG/WebP + favicon SVG/PNG + apple-touch-icon) e wordmark `KodaArq` a duas cores.
 
 ### Acessibilidade e UI
 

@@ -33,7 +33,7 @@ A lista completa de verificação pós-deploy está em [docs/devto-update.md](do
 
 ## Decisões de produto
 
-- **Tema:** dark-only, com a decisão documentada e `color-scheme: dark`.
+- **Tema:** dark por defeito com paridade light, via tokens semânticos em `client/src/index.css` (`:root` = light, `.dark` = dark) e alternador no header (`ThemeToggle`, persistido em `localStorage`). O tema é aplicado antes do primeiro render em `client/index.html` para evitar flash.
 - **Limite gratuito:** 2 análises por dia no cliente, com proteção adicional no servidor (rate limit por IP e estado partilhado quando configurado).
 - **Fallback:** se a IA falhar, o resultado é claramente rotulado como resumo de metadados, sem conclusões de qualidade de código.
 - **Privacidade:** segredos comuns são redigidos antes de enviar conteúdo ao fornecedor de IA; o README também é redigido.
