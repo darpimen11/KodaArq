@@ -131,12 +131,18 @@ export class AgentRouterService {
                 const content = extractMessageContent(message.content);
                 if (!content) {
                     const reasoningLength = typeof message.reasoning_content === "string" ? message.reasoning_content.length : 0;
+                    const dataPreview = typeof response.data === "string"
+                        ? response.data.replace(/\s+/g, " ").slice(0, 220)
+                        : JSON.stringify(response.data || {}).slice(0, 220);
                     const detail = [
                         `finishReason=${choice?.finish_reason || "n/a"}`,
                         `contentType=${typeof message.content}`,
                         `contentLength=${String(message.content || "").length}`,
                         `reasoningLength=${reasoningLength}`,
                         `usage=${JSON.stringify(response.data?.usage || {})}`,
+                        `dataType=${typeof response.data}`,
+                        `dataKeys=${response.data && typeof response.data === "object" ? Object.keys(response.data).join(",") : "n/a"}`,
+                        `dataPreview=${dataPreview}`,
                     ].join(" ");
                     lastError = new Error(`AgentRouter returned empty content for model ${model} (${detail})`);
                     lastError.aiProvider = "agentrouter";
