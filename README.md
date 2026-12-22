@@ -18,13 +18,13 @@ KodaArq is a web application that reviews a **bounded sample of up to 8 files** 
 - **Beginner Tasks** — Possible entry points for new contributors
 - **Report workspace** — Navigable sections, a collapsible file-inspection manifest, and clear disclosure when a cached result lacks evidence scope
 
-## Powered by AgentRouter (DeepSeek) + Gemini/OpenRouter failover
+## Optional AgentRouter (DeepSeek) + Gemini/OpenRouter failover
 
-KodaArq can use **AgentRouter** as its primary analysis provider with the `deepseek-v4.1-flash` model (OpenAI-compatible chat endpoint). When `AGENTROUTER_API_KEY` is configured, the server sends the bounded repository sample there first.
+KodaArq can use **AgentRouter** with the `deepseek-v4.1-flash` model (OpenAI-compatible chat endpoint) when `AGENTROUTER_API_KEY` is configured and the gateway is reachable from the deployment network. The server sends the bounded repository sample there first; if the gateway is unreachable, returns a challenge page, rejects the model, or errors, KodaArq automatically falls back to the next configured provider.
 
 | Priority | Provider / Model | Use Case |
 |----------|------------------|----------|
-| 1st | **AgentRouter · `deepseek-v4.1-flash`** | Primary analysis when `AGENTROUTER_API_KEY` is configured |
+| 1st | **AgentRouter · `deepseek-v4.1-flash`** | Primary analysis when configured and reachable from the deployment |
 | 2nd | Gemini 2.5 Flash / discovered models | Fallback when AgentRouter is unavailable and `GEMINI_API_KEY` is configured |
 | 3rd | OpenRouter (`OPENROUTER_MODEL` / `openrouter/auto`) | Last-resort fallback when configured |
 

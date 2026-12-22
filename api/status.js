@@ -26,11 +26,6 @@ export default async function handler(req, res) {
         return res.status(200).json({
             ok: true,
             serviceUnavailable: null,
-            providers: {
-                agentrouter: hasAgentRouterFallback,
-                openrouter: hasOpenRouterFallback,
-                gemini: Boolean(process.env.GEMINI_API_KEY?.trim()),
-            },
         });
     }
 

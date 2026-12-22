@@ -106,8 +106,6 @@ export async function analyzeRepository(req, res) {
     let prompt = "";
     let visuals = null;
     let analysisScope = { filesRead: [], truncatedFiles: [], treeTruncated: false };
-    let agentRouterFailure = null;
-    let openRouterFailure = null;
 
     try {
         const { repoUrl } = req.body || {};
@@ -151,11 +149,6 @@ export async function analyzeRepository(req, res) {
             } catch (agentRouterError) {
                 const agentProviderMessage = agentRouterError?.response?.data?.error?.message ||
                     agentRouterError?.response?.data?.message || agentRouterError?.message || "unknown";
-                agentRouterFailure = {
-                    status: agentRouterError?.response?.status || agentRouterError?.status || null,
-                    code: agentRouterError?.response?.data?.error?.code || agentRouterError?.code || null,
-                    message: String(agentProviderMessage).slice(0, 240),
-                };
                 console.error("[analyze] AgentRouter failed, trying fallback providers:", {
                     message: String(agentProviderMessage).slice(0, 240),
                     status: agentRouterError?.response?.status || agentRouterError?.status || null,
@@ -193,11 +186,6 @@ export async function analyzeRepository(req, res) {
                     serviceUnavailable: null, ...visuals,
                 });
             } catch (openRouterError) {
-                openRouterFailure = {
-                    status: openRouterError?.response?.status || openRouterError?.status || null,
-                    code: openRouterError?.response?.data?.error?.code || openRouterError?.code || null,
-                    message: String(openRouterError?.response?.data?.error?.message || openRouterError?.message || "unknown").slice(0, 240),
-                };
                 console.error("[analyze] OpenRouter fallback failed:", {
                     message: String(openRouterError?.message || "unknown").slice(0, 200),
                     responseStatus: openRouterError?.response?.status || null,
@@ -219,17 +207,7 @@ export async function analyzeRepository(req, res) {
             const analysis = geminiService.buildFallbackAnalysis(
                 repoData, languages, readmeContent, String(reason), lang, analysisScope
             );
-            return res.json({
-                analysis, analysisScope, fallback: true, serviceUnavailable: null,
-                ...(req.query?.debug === "1" ? {
-                    debug: {
-                        agentrouter: agentRouterFailure,
-                        openrouter: openRouterFailure,
-                        lastError: { status: statusCode, message: sanitizeErrorDetails(error) },
-                    },
-                } : {}),
-                ...visuals,
-            });
+            return res.json({ analysis, analysisScope, fallback: true, serviceUnavailable: null, ...visuals });
         }
 
         const isAiError = isAiProviderError(error);
