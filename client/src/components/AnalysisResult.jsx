@@ -374,7 +374,7 @@ function ExportButton({ text, repoName }) {
   );
 }
 
-export default function AnalysisResult({ analysis, analysisScope, fallback = false, loading, duration, repoName }) {
+export default function AnalysisResult({ analysis, analysisScope, fallback = false, loading, duration, repoName, sampleDate = "" }) {
   const { t } = useI18n();
   if (loading) {
     return (
@@ -426,18 +426,22 @@ export default function AnalysisResult({ analysis, analysisScope, fallback = fal
             {t("analysis.subtitle")}
           </p>
           <p className="mt-1 text-xs text-ink-muted">
-            {t("analysis.headerSubtitle")}
+            {sampleDate
+              ? t("samples.headerNote").replace("{date}", sampleDate)
+              : t("analysis.headerSubtitle")}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <span className="badge-status badge-struct inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs">
             <span className="h-1.5 w-1.5 rounded-full bg-struct" aria-hidden="true" />
-            {fallback
-              ? t("analysis.badge.fallback")
-              : hasAnalysisScope
-                ? t("analysis.badge.sampled")
-                : t("analysis.badge.noScope")}
+            {sampleDate
+              ? t("samples.badge")
+              : fallback
+                ? t("analysis.badge.fallback")
+                : hasAnalysisScope
+                  ? t("analysis.badge.sampled")
+                  : t("analysis.badge.noScope")}
           </span>
           {duration > 0 && (
             <span className="chip inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs text-ink-muted tabular-nums">

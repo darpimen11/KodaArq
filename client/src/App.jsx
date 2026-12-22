@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, lazy, Suspense } from 'react'
 import RepoForm from "./components/RepoForm";
 import HeroOrb from "./components/HeroOrb";
 import RepoErrorCard from "./components/RepoErrorCard";
+import SampleAnalyses from "./components/SampleAnalyses";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { useI18n } from "./useI18n";
 import { SpeedInsights } from "@vercel/speed-insights/react";
@@ -13,6 +14,7 @@ import { getRepoMetadata, validateRepoBeforeAnalysis } from "./lib/githubClient"
 import { StorageSync } from "./lib/apiKeyStorage";
 import { API_CONFIG } from "./constants/config";
 import { BRAND, STORAGE } from "./brand";
+import { loadSampleAnalysis } from "./lib/sampleAnalyses";
 import { usePrefersReducedMotion } from "./hooks/usePrefersReducedMotion";
 
 // Lazy-loaded heavy components
@@ -91,12 +93,16 @@ function AppMain() {
   const [serviceUnavailable, setServiceUnavailable] = useState(loadServiceUnavailable);
   const [showApiKeyModal, setShowApiKeyModal] = useState(false);
   const [pendingRepoValidation, setPendingRepoValidation] = useState(null);
+  const [activeSampleId, setActiveSampleId] = useState(null);
+  const [loadingSampleId, setLoadingSampleId] = useState(null);
+  const [sampleDate, setSampleDate] = useState("");
   const fetchedRepoRef = useRef("");
+  const sampleRequestRef = useRef(0);
   const { t, lang, toggleLang } = useI18n();
   const { canMakeRequest, incrementUsage, hasUserKey, setHasUserKey } = useUsageTracker();
   const prefersReducedMotion = usePrefersReducedMotion();
 
-  const langMismatch = analysis && analysisLang && lang !== analysisLang;
+  const langMismatch = analysis && analysisLang && lang !== analysisLang && !activeSampleId;
   const serviceDisabled = Boolean(serviceUnavailable?.until && serviceUnavailable.until > Date.now());
 
   const repoName = currentRepoUrl.match(/github\.com\/([^/]+\/[^/]+)/)?.[1] || "";
@@ -207,6 +213,56 @@ function AppMain() {
       .catch(() => {});
   }, [currentRepoUrl]);
 
+  const handleSelectSample = async (sampleId) => {
+    const requestId = sampleRequestRef.current + 1;
+    sampleRequestRef.current = requestId;
+    setLoadingSampleId(sampleId);
+    setError("");
+    setRepoErrorType(null);
+    setPendingRepoValidation(null);
+    try {
+      const sample = await loadSampleAnalysis(sampleId, lang);
+      if (!sample || requestId !== sampleRequestRef.current) return;
+      setActiveSampleId(sample.id);
+      setLoadingSampleId(null);
+      setLoading(false);
+      setDuration(0);
+      setLastFromCache(false);
+      setCacheAgeHours(null);
+      setAnalysisFallback(false);
+      setAnalysisLang(sample.analysisLang);
+      setAnalysis(sample.analysis);
+      setAnalysisScope(sample.analysisScope);
+      setAnalysisVisuals(sample.visuals);
+      setSharedRepoData(sample.visuals.repoData);
+      setCurrentRepoUrl(sample.repoUrl);
+      setSampleDate(sample.snapshotDate);
+      fetchedRepoRef.current = sample.repoUrl;
+      setTimeout(() => {
+        document.getElementById("analysis-results")?.scrollIntoView({
+          behavior: prefersReducedMotion ? "auto" : "smooth",
+          block: "start",
+        });
+      }, 300);
+    } catch {
+      if (requestId === sampleRequestRef.current) setLoadingSampleId(null);
+    }
+  };
+
+  // Keep the active sample in the current language when the user toggles EN/PT.
+  useEffect(() => {
+    if (!activeSampleId) return undefined;
+    let cancelled = false;
+    loadSampleAnalysis(activeSampleId, lang)
+      .then((sample) => {
+        if (cancelled || !sample) return;
+        setAnalysis(sample.analysis);
+        setAnalysisLang(sample.analysisLang);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [activeSampleId, lang]);
+
   const handleAnalyze = async (repoUrl, options = {}) => {
     if (serviceDisabled) return;
 
@@ -215,11 +271,16 @@ function AppMain() {
       setShowApiKeyModal(true);
       return;
     }
-    
+
     setAnalysis("");
     setAnalysisScope(null);
     setAnalysisFallback(false);
     setAnalysisVisuals(null);
+    sampleRequestRef.current += 1;
+    setActiveSampleId(null);
+    setLoadingSampleId(null);
+    setSampleDate("");
+    fetchedRepoRef.current = "";
     setError("");
     setRepoErrorType(null);
     setDuration(0);
@@ -515,6 +576,12 @@ function AppMain() {
                 disabledReason={t("service.description")}
               />
 
+              <SampleAnalyses
+                onSelect={handleSelectSample}
+                activeSampleId={activeSampleId}
+                loadingSampleId={loadingSampleId}
+              />
+
               {pendingRepoValidation?.repoData && (
                 <div className="animate-fade-in mt-5 max-w-3xl mx-auto p-5 rounded-2xl panel-subtle">
                   <p className="text-xs uppercase tracking-[0.2em] text-ink-muted mb-3">
@@ -712,6 +779,55 @@ function AppMain() {
           <RepoPersonality repoUrl={currentRepoUrl} visible={!!analysis} repoData={sharedRepoData} />
         </Suspense>
 
+        {/* Sample analysis banner */}
+        {analysis && activeSampleId && !loading && (
+          <div className="max-w-4xl lg:max-w-5xl mx-auto mb-4 animate-fade-in">
+            <div role="status" className="flex flex-wrap items-center gap-3 px-4 py-3 rounded-xl bg-subtle border border-line text-sm">
+              <span className="badge-status badge-struct inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-semibold">
+                {t("samples.badge")}
+              </span>
+              <span className="text-ink-secondary text-xs flex-1 min-w-[200px]">
+                {t("samples.notice")
+                  .replace("{repo}", repoName)
+                  .replace("{date}", sampleDate || "—")}
+              </span>
+              <a
+                href={currentRepoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-secondary shrink-0"
+              >
+                {t("samples.viewRepo")}
+              </a>
+              <button
+                type="button"
+                onClick={() => handleAnalyze(currentRepoUrl, { forceRefresh: true })}
+                disabled={serviceDisabled}
+                className="btn-secondary shrink-0"
+              >
+                {t("samples.runLive")}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveSampleId(null);
+                  setAnalysis("");
+                  setAnalysisScope(null);
+                  setAnalysisVisuals(null);
+                  setAnalysisLang("");
+                  setSharedRepoData(null);
+                  setCurrentRepoUrl("");
+                  setSampleDate("");
+                  fetchedRepoRef.current = "";
+                }}
+                className="btn-secondary shrink-0"
+              >
+                {t("samples.clear")}
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Language mismatch banner */}
         {langMismatch && (
           <div className="max-w-4xl lg:max-w-5xl mx-auto mb-4 animate-fade-in">
@@ -767,7 +883,7 @@ function AppMain() {
           </div>
         )}
         <Suspense fallback={<div className="max-w-3xl mx-auto space-y-4"><div className="skeleton h-48 rounded-2xl" /><div className="skeleton h-48 rounded-2xl" /></div>}>
-          <AnalysisResult analysis={analysis} analysisScope={analysisScope} fallback={analysisFallback} loading={loading} duration={duration} repoName={repoName} />
+          <AnalysisResult analysis={analysis} analysisScope={analysisScope} fallback={analysisFallback} loading={loading} duration={duration} repoName={repoName} sampleDate={activeSampleId ? sampleDate : ""} />
         </Suspense>
 
       </main>
