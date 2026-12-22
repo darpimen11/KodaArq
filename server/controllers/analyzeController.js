@@ -147,9 +147,12 @@ export async function analyzeRepository(req, res) {
                     serviceUnavailable: null, ...visuals,
                 });
             } catch (agentRouterError) {
+                const agentProviderMessage = agentRouterError?.response?.data?.error?.message ||
+                    agentRouterError?.response?.data?.message || agentRouterError?.message || "unknown";
                 console.error("[analyze] AgentRouter failed, trying fallback providers:", {
-                    message: String(agentRouterError?.message || "unknown").slice(0, 200),
+                    message: String(agentProviderMessage).slice(0, 240),
                     status: agentRouterError?.response?.status || agentRouterError?.status || null,
+                    code: agentRouterError?.response?.data?.error?.code || agentRouterError?.code || null,
                 });
             }
         }

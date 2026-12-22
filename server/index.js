@@ -37,6 +37,11 @@ app.get("/status", async (req, res) => {
         return res.json({
             ok: true,
             serviceUnavailable: null,
+            providers: {
+                agentrouter: hasAgentRouterFallback,
+                openrouter: hasOpenRouterFallback,
+                gemini: Boolean(process.env.GEMINI_API_KEY?.trim()),
+            },
         });
     }
 
