@@ -126,9 +126,19 @@ export class AgentRouterService {
                     max_tokens: this.maxTokens,
                 });
 
-                const content = extractMessageContent(response.data?.choices?.[0]?.message?.content);
+                const choice = response.data?.choices?.[0];
+                const message = choice?.message || {};
+                const content = extractMessageContent(message.content);
                 if (!content) {
-                    lastError = new Error(`AgentRouter returned empty content for model ${model}`);
+                    const reasoningLength = typeof message.reasoning_content === "string" ? message.reasoning_content.length : 0;
+                    const detail = [
+                        `finishReason=${choice?.finish_reason || "n/a"}`,
+                        `contentType=${typeof message.content}`,
+                        `contentLength=${String(message.content || "").length}`,
+                        `reasoningLength=${reasoningLength}`,
+                        `usage=${JSON.stringify(response.data?.usage || {})}`,
+                    ].join(" ");
+                    lastError = new Error(`AgentRouter returned empty content for model ${model} (${detail})`);
                     lastError.aiProvider = "agentrouter";
                     continue;
                 }
